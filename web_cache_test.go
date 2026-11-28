@@ -10,13 +10,13 @@ import (
 
 func TestWebAssetsRefreshDespiteCachedValidators(t *testing.T) {
 	dir := t.TempDir()
-	for _, name := range []string{"index.html", "app.js", "style.css", "manifest.json"} {
+	for _, name := range []string{"index.html", "app.js", "live-camera.js", "style.css", "manifest.json"} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte("new release"), 0600); err != nil {
 			t.Fatal(err)
 		}
 	}
 	h := freshWebAssets(http.FileServer(http.Dir(dir)))
-	for _, path := range []string{"/", "/app.js", "/style.css", "/manifest.json"} {
+	for _, path := range []string{"/", "/app.js", "/live-camera.js", "/style.css", "/manifest.json"} {
 		t.Run(path, func(t *testing.T) {
 			r := httptest.NewRequest("GET", path+"?v=old", nil)
 			r.Header.Set("If-Modified-Since", "Wed, 01 Jan 2031 00:00:00 GMT")

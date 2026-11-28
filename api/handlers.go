@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"log/slog"
 	"mime"
 	"net/http"
 	"os"
@@ -1737,29 +1738,12 @@ func (h *Handler) handleWebcamProxy(w http.ResponseWriter, r *http.Request) {
 
 	log.Printf("[webcam:%d] connected, status=%d content-type=%s", id, resp.StatusCode, resp.Header.Get("Content-Type"))
 
-	for _, header := range []string{"Cache-Control", "Connection"} {
-		if v := resp.Header.Get(header); v != "" {
-			w.Header().Set(header, v)
-		}
+	if resp.StatusCode != http.StatusOK {
+		http.Error(w, "camera stream unavailable", http.StatusBadGateway)
+		return
 	}
-	if v := resp.Header.Get("Content-Type"); v != "" {
-		w.Header().Set("Content-Type", safeImageType(v))
-	}
-	w.WriteHeader(resp.StatusCode)
-
-	flusher, canFlush := w.(http.Flusher)
-	buf := make([]byte, 32*1024)
-	for {
-		n, readErr := resp.Body.Read(buf)
-		if n > 0 {
-			w.Write(buf[:n])
-			if canFlush {
-				flusher.Flush()
-			}
-		}
-		if readErr != nil {
-			break
-		}
+	if err := relayCameraStream(r.Context(), w, resp.Body, resp.Header.Get("Content-Type"), cameraStallTimeout); err != nil && r.Context().Err() == nil {
+		slog.Debug("Camera stream ended; browser will reconnect", "printer", id, "reason", err)
 	}
 }
 

@@ -47,7 +47,7 @@ function dashboard() {
             addEventListener() {}, createElement: () => ({setAttribute() {}})
         },
         printers: [1, 2].map(id => ({config: {id, enabled: true, notification_sound: id === 1 ? 'Cuckoo.mp3' : 'RedAlert.mp3'}, status: {state: 'printing', job: {remaining_secs: 600}}})),
-        getWebcamMode: () => 'live', formatTime: value => `${value}s`,
+        refreshLiveCameras() {}, getWebcamMode: () => 'live', formatTime: value => `${value}s`,
         Date: {now: () => now}, setInterval() {}, AbortController, setTimeout() {}, clearTimeout() {},
         fetch: async url => { fetched.push(url); return {ok: true, arrayBuffer: async () => url}; }
     };

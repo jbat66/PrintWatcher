@@ -30,7 +30,7 @@ jobs:
         run: go build ./...
 
       - name: Dashboard interaction tests
-        run: node --test web/dashboard.test.cjs
+        run: node --test web/dashboard.test.cjs web/live-camera.test.cjs
 
       - name: go test
         run: go test -race ./...

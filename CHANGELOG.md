@@ -1,5 +1,11 @@
 # Changelog
 
+## v2026.11.28.1
+
+- Detect stalled live cameras by complete-frame arrival and automatically reconnect after 15 seconds without a frame, with independent retries backing off from 2 to 30 seconds.
+- Add a Reconnecting camera overlay, resume live feeds after backgrounding or phone sleep, and preserve Zoom and enlarged-camera layouts through recovery.
+- Close stalled HTTP, RTSP, and U1 snapshot streams on the server, disable proxy buffering, and record recovery reasons in debug logs.
+
 ## v2026.11.25.1
 
 - Highlight the Remaining block with a cyan background, black countdown, and dark charcoal label in normal and zoomed cards.

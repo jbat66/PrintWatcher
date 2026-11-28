@@ -128,6 +128,7 @@ function applyStatusUpdate(printerId, status) {
     refreshCameraFocus();
     refreshPrinterZoom();
     refreshDiagnostics();
+    refreshLiveCameras();
     renderBrowserAlerts();
 }
 
@@ -520,13 +521,7 @@ function refreshSnapshots() {
         const id = img.closest('[data-printer-id]')?.dataset.printerId;
         if (!id) return;
         const mode = getWebcamMode(parseInt(id));
-        if (mode === 'live') {
-            // Reconnect an assigned camera after a failed live stream.
-            if (img.style.display === 'none' && img.dataset.hasCamera === 'true') {
-                img.src = `/api/webcam/${id}?t=${pollCounter}`;
-            }
-            return;
-        }
+        if (mode === 'live') return; // Frame watchdog owns live recovery.
         // A hidden (errored) img only gets retried when a real camera is
         // assigned - a camera-less printer's img has nothing to reconnect
         // to, it's just sitting there permanently failed by design. Plate
@@ -579,6 +574,7 @@ function setWebcamMode(printerId, mode) {
     refreshCameraFocus();
     refreshPrinterZoom();
     refreshDiagnostics();
+    refreshLiveCameras();
     renderBrowserAlerts();
 }
 
@@ -718,6 +714,7 @@ function updateDashboard() {
     refreshCameraFocus();
     refreshPrinterZoom();
     refreshDiagnostics();
+    refreshLiveCameras();
     renderBrowserAlerts();
 }
 
@@ -826,11 +823,12 @@ function renderPrinterCard(printer) {
                 ${sectionHidden ? '' : `
                 <div class="webcam-wrapper${focusedPrinterID === cfg.id ? ' camera-focused' : ''}">
                     <div class="webcam-container ${camAttempt ? (isPlate || isPrinting || hasCamera ? '' : 'webcam-idle') : 'webcam-collapsed'}">
-                        <img class="webcam-img" onclick="toggleCameraFocus(${cfg.id})" onkeydown="cameraFocusKey(event,${cfg.id})" tabindex="${wcMode === 'live' ? 0 : -1}" role="${wcMode === 'live' ? 'button' : 'img'}" aria-label="${wcMode === 'live' ? 'Expand live camera; click or tap to toggle' : 'Webcam'}" data-has-camera="${!!hasCamera}" ${camAttempt ? `src="${webcamSrc(cfg.id, wcMode)}"` : ''} alt="Webcam" onerror="webcamError(this,${isPrinting},${tryThumb},${!!hasCamera},'${wcMode}')" onload="webcamRecovered(this)">
+                        <img class="webcam-img" onclick="toggleCameraFocus(${cfg.id})" onkeydown="cameraFocusKey(event,${cfg.id})" tabindex="${wcMode === 'live' ? 0 : -1}" role="${wcMode === 'live' ? 'button' : 'img'}" aria-label="${wcMode === 'live' ? 'Expand live camera; click or tap to toggle' : 'Webcam'}" data-has-camera="${!!hasCamera}" data-live="${wcMode === 'live' && camAttempt}" ${camAttempt && wcMode !== 'live' ? `src="${webcamSrc(cfg.id, wcMode)}"` : ''} alt="Webcam" onerror="webcamError(this,${isPrinting},${tryThumb},${!!hasCamera},'${wcMode}')" onload="webcamRecovered(this)">
                         <div class="webcam-placeholder" style="display:none">
                             <img class="webcam-print-thumb" style="display:none" alt="">
                             <span class="webcam-placeholder-text" data-field="webcam-placeholder-text">${(state === 'offline' && !hasCamera) ? 'No camera' : 'Camera Unreachable'}</span>
                         </div>
+                        <span class="camera-reconnecting" hidden>Reconnecting camera…</span>
                         <div class="camera-remaining-overlay">Remaining: <span data-camera-overlay-remaining>${cameraRemaining(printer)}</span></div>
                     </div>
                     <div class="camera-focus-caption">
@@ -2486,6 +2484,7 @@ function togglePrinterZoom(id) {
     zoomedPrinterID = id;
     refreshPrinterZoom();
     refreshDiagnostics();
+    refreshLiveCameras();
     if (!currentCameraFullscreen() && document.documentElement?.requestFullscreen) {
         try {
             const root = document.documentElement;
@@ -2594,6 +2593,7 @@ function toggleCameraFocus(printerId) {
     refreshCameraFocus();
     refreshPrinterZoom();
     refreshDiagnostics();
+    refreshLiveCameras();
     if (mobileCameraFocus) enterMobileCameraFullscreen();
 }
 
@@ -2703,6 +2703,7 @@ function syncPrinterAlerts() {
     refreshCameraFocus();
     refreshPrinterZoom();
     refreshDiagnostics();
+    refreshLiveCameras();
     renderBrowserAlerts();
 }
 

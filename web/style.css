@@ -447,6 +447,20 @@ header .app-version {
     text-align: center;
 }
 
+.camera-reconnecting {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+    z-index: 2;
+    padding: 0.25rem 0.5rem;
+    border-radius: 4px;
+    background: rgba(0, 0, 0, 0.75);
+    color: #fff;
+    font-size: 0.75rem;
+    pointer-events: none;
+}
+.camera-reconnecting[hidden] { display: none; }
+
 .webcam-placeholder img.webcam-print-thumb {
     max-width: 100%;
     max-height: 100%;

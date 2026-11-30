@@ -21,6 +21,10 @@ The following has been added or expanded since the fork:
 - Enhanced Pushover checkpoints to allow 100% completion and configurable notification delays.
 - Improved browser refresh and camera recovery behavior, including fixes for stale assets and black camera images on phones.
 - Established GitHub Container Registry publishing, Unraid installation support, automated tests, container smoke checks, and GitHub releases without Docker Hub.
+- Added per-printer connection diagnostics with continuously updated average, low, and high ping times, plus packet-loss reporting for printer and camera hosts.
+- Highlighted the Remaining block with a cyan background and black countdown for easier viewing in normal and Zoom modes.
+- Added automatic recovery for stalled live cameras, with a reconnecting indicator, controlled retries, and recovery after returning from phone sleep or a background tab.
+- Improved live-camera compatibility with iPhone browsers while retaining automatic stream recovery.
 - Adopted date-based versioning using `vYYYY.MM.DD.I`, with matching annotated release tags.
 
 ## What it does
@@ -41,6 +45,10 @@ Plugin architecture — new platforms should be straightforward to add.
 ### Core (all platforms)
 
 - Real-time dashboard updates via SSE, no manual refresh
+- Per-printer Diagnostics toggle — continuous ten-ping batches show whole-millisecond average and low–high latency, with packet loss reported separately.
+- Prominent remaining-time display — cyan background, black countdown, and dark charcoal label in normal and zoomed printer cards.
+- Automatic live-camera recovery — reconnects after 15 seconds without a complete frame, with retries backing off from 2 to 30 seconds.
+- Live-camera recovery preserves Zoom and enlarged views; hidden-tab connections resume when the app becomes visible again.
 - Print control — pause, resume, cancel
 - File Manager per printer — browse every file on its storage, one-click reprint, download, or delete, thumbnail and material/tool previews for every file (native on OctoPrint, cached from the file's own metadata on PrusaLink)
 - Print history per printer, with configurable retention (days, 0 = keep forever) and real thumbnails per entry
@@ -136,6 +144,32 @@ The Docker image includes FFmpeg. For native installations, install FFmpeg and e
 
 Any printer type can get a webcam feed by assigning an HTTP camera or RTSP stream under Settings → Cameras — useful for PrusaLink, which has no webcam support of its own. Assigning a camera overrides whatever webcam a printer's own plugin would otherwise show. Cameras are managed independently of printers, so deleting a printer unassigns its camera instead of deleting it.
 
+### Connection diagnostics
+
+Use **Diagnostics** at the far right of a printer card to show compact connection information to its left. While enabled, PrintWatcher continuously pings the printer and any separate camera host, roughly once per second, updating the average and low–high range after each batch of ten attempts. For example: `Printer: 20 ms avg · 18–22 ms | Camera: 12 ms avg · 10–15 ms`. Failed attempts appear separately as `2/10 lost`; latency uses successful replies only. A camera using the printer’s hostname shows `Camera: Same host` without duplicate tests. The latest completed batch stays visible while the next runs. Turning Diagnostics off, leaving the page, or removing the printer stops testing. Each browser controls its own toggles, including in Zoom mode. Pings originate from the PrintWatcher server/container and measure ICMP reachability, not printer API or camera-feed health; devices that block ICMP can work normally while showing no ping replies. Docker includes the ping utility, and native installations need `ping` available on PATH with permission to send ICMP. Diagnostics shows permission or availability errors if ping cannot run.
+
+### Camera viewing and recovery
+
+Use **Zoom** beside a printer’s History button to fill the screen with its complete card. The full-width camera appears above the printer information, with camera modes, printer controls, and status retained. The app header and other printers are hidden. **Unzoom** or Escape returns to the dashboard. Native fullscreen is requested where supported, with a browser-filling fallback. Files and History dialogs remain available while zoomed.
+
+Use **Full screen** to the left of Upload to display the entire dashboard fullscreen; click **Exit full screen** or press Escape to return. The button is hidden in browsers without a supported fullscreen API.
+
+LIVE cameras are monitored for complete JPEG frames. The app requests a binary stream with an explicit framing header to avoid native multipart handling in iPhone browsers; direct image clients still receive standard MJPEG. If no frame arrives for 15 seconds, PrintWatcher reconnects that camera automatically, preserving its card, Zoom, or enlarged-camera view. A small **Reconnecting camera…** overlay appears while retrying; retries back off from 2 seconds to a maximum of 30 seconds. Identical images still count as arriving frames, so a motionless scene does not trigger recovery. Live connections pause when the browser tab is hidden and restart when it becomes visible again, including after returning from phone sleep. Debug logging records server-side stream failures and stalls; browser developer tools also show retry reasons. The U1 additionally checks that its snapshot file is fresh. Other cameras that actively transmit an old image cannot be distinguished from a stationary scene through frame arrival alone.
+
+On desktop, click a LIVE camera to enlarge it. A single line reads “Time Remaining for [printer name]” above the unchanged large time value, with Return to dashboard and sound controls sharing one row below. Click again, press Escape, or use Return to dashboard to restore the normal view. Enter or Space also toggles a keyboard-selected camera.
+
+On a phone or tablet, tap the LIVE video for a video-only landscape view, then tap again to return. The app requests native fullscreen and landscape orientation when supported. If the browser blocks either feature, a rotated landscape view fills the available browser viewport; browser bars may remain visible. An always-visible Remaining overlay is centered at the bottom of the mobile video; it uses white text on a translucent black background and rotates with the landscape view. Tap anywhere, including the overlay, to return.
+
+### Browser alerts
+
+In each printer's configuration, choose **Select Notification Sound** below the thermal temperature limits. Choose None to disable browser alerts for that printer. The bundled choices are Alarm Sound Effect, Clock Chimes, Cuckoo, and Red Alert; Docker includes the MP3s in `/usr/local/share/printwatcher/web/sounds`.
+
+Click **Enable sounds** in the top bar on each viewing device to unlock browser audio. The first successful status establishes a baseline. Subsequent errors/attention conditions, reported filament-change requests, and confirmed print completion trigger the printer's sound, repeating every 60 seconds until **Acknowledge Alert** is clicked. Normal printing, manual pause/resume, cancellation, and returning to Idle do not start alerts. Completion requires a reported FINISHED job state. Each printer has independent **Mute/Unmute** controls beside History; muting suppresses that printer's audio without acknowledging its alert. Each browser keeps its own mute/pending state; reloading establishes a new baseline. Keep the dashboard open and the device awake, since browsers can suspend background audio. Pushover settings continue to work independently.
+
+### Dashboard uploads
+
+The top **Upload** menu includes PrusaLink and U1/Klipper printers, grouped by model. PrusaLink accepts `.gcode` and `.bgcode` on USB/removable storage; U1/Klipper accepts `.gcode` in Moonraker's `gcodes` storage. Both support upload-only or **Print immediately**. File types are checked before transfer and again by the server.
+
 ### Slicer print targets
 
 Create a target under Settings → Slicer print targets, pinned to one printer. In PrusaSlicer or OrcaSlicer, add a physical printer using the **PrusaLink** host type and set:
@@ -185,24 +219,3 @@ PrintWatcher is in early development. If you'd like to contribute:
 ## License
 
 AGPL-3.0 — see [LICENSE](LICENSE) for details.
-
-
-### Camera focus and browser alerts
-
-Use **Diagnostics** at the far right of a printer card to show compact connection information to its left. While enabled, PrintWatcher continuously pings the printer and any separate camera host, roughly once per second, updating the average and low–high range after each batch of ten attempts. For example: `Printer: 20 ms avg · 18–22 ms | Camera: 12 ms avg · 10–15 ms`. Failed attempts appear separately as `2/10 lost`; latency uses successful replies only. A camera using the printer’s hostname shows `Camera: Same host` without duplicate tests. The latest completed batch stays visible while the next runs. Turning Diagnostics off, leaving the page, or removing the printer stops testing. Each browser controls its own toggles, including in Zoom mode. Pings originate from the PrintWatcher server/container and measure ICMP reachability, not printer API or camera-feed health; devices that block ICMP can work normally while showing no ping replies. Docker includes the ping utility, and native installations need `ping` available on PATH with permission to send ICMP. Diagnostics shows permission or availability errors if ping cannot run.
-
-Use **Zoom** beside a printer's History button to fill the screen with its complete card, retaining camera mode buttons, printer controls, and status. The app header and other printers are hidden. **Unzoom** or Escape returns to the dashboard. Native fullscreen is requested where supported, with a browser-filling fallback. Files and History dialogs remain available while zoomed.
-
-Use **Full screen** to the left of Upload to display the entire dashboard fullscreen; click **Exit full screen** or press Escape to return. The button is hidden in browsers without a supported fullscreen API.
-
-LIVE cameras are monitored for complete JPEG frames. The app requests a binary stream with an explicit framing header to avoid native multipart handling in iPhone browsers; direct image clients still receive standard MJPEG. If no frame arrives for 15 seconds, PrintWatcher reconnects that camera automatically, preserving its card, Zoom, or enlarged-camera view. A small **Reconnecting camera…** overlay appears while retrying; retries back off from 2 seconds to a maximum of 30 seconds. Identical images still count as arriving frames, so a motionless scene does not trigger recovery. Live connections pause when the browser tab is hidden and restart when it becomes visible again, including after returning from phone sleep. Debug logging records server-side stream failures and stalls; browser developer tools also show retry reasons. The U1 additionally checks that its snapshot file is fresh. Other cameras that actively transmit an old image cannot be distinguished from a stationary scene through frame arrival alone.
-
-On desktop, click a LIVE camera to enlarge it. A single line reads “Time Remaining for [printer name]” above the unchanged large time value, with Return to dashboard and sound controls sharing one row below. Click again, press Escape, or use Return to dashboard to restore the normal view. Enter or Space also toggles a keyboard-selected camera.
-
-On a phone or tablet, tap the LIVE video for a video-only landscape view, then tap again to return. The app requests native fullscreen and landscape orientation when supported. If the browser blocks either feature, a rotated landscape view fills the available browser viewport; browser bars may remain visible. An always-visible Remaining overlay is centered at the bottom of the mobile video; it uses white text on a translucent black background and rotates with the landscape view. Tap anywhere, including the overlay, to return.
-
-In each printer's configuration, choose **Select Notification Sound** below the thermal temperature limits. Choose None to disable browser alerts for that printer. The bundled choices are Alarm Sound Effect, Clock Chimes, Cuckoo, and Red Alert; Docker includes the MP3s in `/usr/local/share/printwatcher/web/sounds`.
-
-Click **Enable sounds** in the top bar on each viewing device to unlock browser audio. The first successful status establishes a baseline. Subsequent errors/attention conditions, reported filament-change requests, and confirmed print completion trigger the printer's sound, repeating every 60 seconds until **Acknowledge Alert** is clicked. Normal printing, manual pause/resume, cancellation, and returning to Idle do not start alerts. Completion requires a reported FINISHED job state. Each printer has independent **Mute/Unmute** controls beside History; muting suppresses that printer's audio without acknowledging its alert. Each browser keeps its own mute/pending state; reloading establishes a new baseline. Keep the dashboard open and the device awake, since browsers can suspend background audio. Pushover settings continue to work independently.
-
-The top **Upload** menu includes PrusaLink and U1/Klipper printers, grouped by model. PrusaLink accepts `.gcode` and `.bgcode` on USB/removable storage; U1/Klipper accepts `.gcode` in Moonraker's `gcodes` storage. Both support upload-only or **Print immediately**. File types are checked before transfer and again by the server.

@@ -63,3 +63,19 @@ test('late stream responses after a mode change cannot write to detached images'
     resolve({ok:true,headers:{get:()=> 'multipart/x-mixed-replace; boundary=test'},body:{getReader:()=>({read:async()=>({value:part()}),cancel:async()=>{}})}});
     await settle();assert.equal(f.images[0].src,'');assert.equal(f.records().size,0);assert.equal(f.timers.size,0);
 });
+
+
+test('fetch camera transport decodes binary responses using the explicit framing header',async()=>{
+    const f=fixture();let calls=0;
+    f.ctx.document.querySelectorAll=()=>[f.images[0]];
+    f.ctx.fetch=async url=>{
+        assert.match(url,/transport=fetch/);calls++;
+        let read=0;
+        return {ok:true,headers:{get:name=>name==='X-PrintWatcher-Stream-Type'?'multipart/x-mixed-replace; boundary=test':'application/octet-stream'},
+            body:{getReader:()=>({read:async()=>++read===1?{value:part(),done:false}:{done:true},cancel:async()=>{}})}};
+    };
+    f.ctx.refreshLiveCameras();await settle();
+    assert.equal(calls,1);assert.match(f.images[0].src,/^blob:/);
+    assert.equal([...f.timers.values()].filter(t=>t.delay===2000).length,1);
+    f.ctx.stopLiveCamera(1);
+});

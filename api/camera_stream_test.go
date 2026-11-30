@@ -58,6 +58,37 @@ func TestCameraRelayAllowsRepeatedIdenticalFrames(t *testing.T) {
 	}
 }
 
+func TestFetchCameraTransportPreservesFramesAndBoundary(t *testing.T) {
+	for _, fetch := range []bool{false, true} {
+		w := httptest.NewRecorder()
+		if fetch {
+			w.Header().Set("X-PrintWatcher-Stream-Type", "pending")
+		}
+		wire := "--cam\r\nContent-Type: image/jpeg\r\n\r\n\xff\xd8same\xff\xd9\r\n--cam--\r\n"
+		relayCameraStream(context.Background(), w, io.NopCloser(strings.NewReader(wire)), "multipart/x-mixed-replace; boundary=cam", time.Second)
+		ct := w.Header().Get("Content-Type")
+		if fetch {
+			if ct != "application/octet-stream" || w.Header().Get("X-Content-Type-Options") != "nosniff" {
+				t.Fatalf("fetch headers: %v", w.Header())
+			}
+			ct = w.Header().Get("X-PrintWatcher-Stream-Type")
+		}
+		if !strings.HasPrefix(ct, "multipart/x-mixed-replace; boundary=") || !bytes.Contains(w.Body.Bytes(), []byte("\xff\xd8same\xff\xd9")) {
+			t.Fatalf("missing frames or boundary: %v", w.Header())
+		}
+	}
+}
+
+func TestFetchSnapshotLiveUsesBinaryTransport(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	w := httptest.NewRecorder()
+	w.Header().Set("X-PrintWatcher-Stream-Type", "pending")
+	streamJPEGFrames(ctx, w, func(context.Context) ([]byte, error) { cancel(); return []byte{255, 216, 255, 217}, nil }, time.Millisecond)
+	if w.Header().Get("Content-Type") != "application/octet-stream" || !strings.HasPrefix(w.Header().Get("X-PrintWatcher-Stream-Type"), "multipart/x-mixed-replace; boundary=") {
+		t.Fatalf("snapshot headers: %v", w.Header())
+	}
+}
+
 func TestSnapshotLiveStopsAfterFreshFramesFail(t *testing.T) {
 	count := 0
 	err := streamJPEGFramesWithTimeout(context.Background(), httptest.NewRecorder(), func(ctx context.Context) ([]byte, error) {

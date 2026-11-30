@@ -1,5 +1,10 @@
 # Changelog
 
+## v2026.11.30.1
+
+- Use an explicit binary transport for the app’s live-camera frame reader to avoid iPhone/WebKit native multipart handling, preserving stall detection and automatic reconnection.
+- Keep standard MJPEG responses for direct image clients and test both HTTP/RTSP relay and U1 snapshot transport headers.
+
 ## v2026.11.28.1
 
 - Detect stalled live cameras by complete-frame arrival and automatically reconnect after 15 seconds without a frame, with independent retries backing off from 2 to 30 seconds.

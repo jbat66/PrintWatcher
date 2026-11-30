@@ -95,9 +95,9 @@ async function connectLiveCamera(record) {
     };
     cameraReconnectIndicator(record,true);armWatchdog();
     try {
-        const response=await fetch(`/api/webcam/${record.id}?t=${Date.now()}`,{signal:controller.signal,cache:'no-store'});
+        const response=await fetch(`/api/webcam/${record.id}?transport=fetch&t=${Date.now()}`,{signal:controller.signal,cache:'no-store'});
         if(!response.ok || !response.body) throw new Error('Camera unavailable');
-        const decoder=new CameraMultipartDecoder(response.headers.get('Content-Type'));
+        const decoder=new CameraMultipartDecoder(response.headers.get('X-PrintWatcher-Stream-Type') || response.headers.get('Content-Type'));
         reader=response.body.getReader();
         for(;;) {
             const {value,done}=await reader.read();

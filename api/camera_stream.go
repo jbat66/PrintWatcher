@@ -32,7 +32,7 @@ func relayCameraStream(ctx context.Context, w http.ResponseWriter, source io.Rea
 	reader := multipart.NewReader(source, params["boundary"])
 	writer := multipart.NewWriter(w)
 	controller := http.NewResponseController(w)
-	w.Header().Set("Content-Type", "multipart/x-mixed-replace; boundary="+writer.Boundary())
+	setCameraStreamType(w, "multipart/x-mixed-replace; boundary="+writer.Boundary())
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Accel-Buffering", "no")
 	for {
@@ -63,4 +63,16 @@ func relayCameraStream(ctx context.Context, w http.ResponseWriter, source io.Rea
 			return err
 		}
 	}
+}
+
+// Fetch clients receive identical framed bytes without invoking browser-native
+// multipart processing. Ordinary <img> clients retain the standard MIME type.
+func setCameraStreamType(w http.ResponseWriter, contentType string) {
+	if w.Header().Get("X-PrintWatcher-Stream-Type") != "" {
+		w.Header().Set("X-PrintWatcher-Stream-Type", contentType)
+		w.Header().Set("Content-Type", "application/octet-stream")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		return
+	}
+	w.Header().Set("Content-Type", contentType)
 }

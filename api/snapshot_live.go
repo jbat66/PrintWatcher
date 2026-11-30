@@ -37,7 +37,7 @@ func streamJPEGFramesWithTimeout(ctx context.Context, w http.ResponseWriter, fet
 		return err
 	}
 	writer := multipart.NewWriter(w)
-	w.Header().Set("Content-Type", "multipart/x-mixed-replace; boundary="+writer.Boundary())
+	setCameraStreamType(w, "multipart/x-mixed-replace; boundary="+writer.Boundary())
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Accel-Buffering", "no")
 	controller := http.NewResponseController(w)

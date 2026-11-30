@@ -1682,6 +1682,11 @@ func (h *Handler) handleConfigImport(w http.ResponseWriter, r *http.Request) {
 // Webcam/Thumbnail proxies
 
 func (h *Handler) handleWebcamProxy(w http.ResponseWriter, r *http.Request) {
+	// The app parses frames itself. Avoid native multipart response handling
+	// in WebKit's fetch implementation, while retaining MJPEG for image clients.
+	if r.URL.Query().Get("transport") == "fetch" {
+		w.Header().Set("X-PrintWatcher-Stream-Type", "pending")
+	}
 	idStr := strings.TrimPrefix(r.URL.Path, "/api/webcam/")
 	id, err := strconv.ParseInt(idStr, 10, 64)
 	if err != nil {

@@ -354,3 +354,29 @@ test('turning diagnostics off ignores late replies and schedules no more pings',
     assert.equal(scheduled,0);
     assert(!vm.runInContext('printerDiagnostics.has(1)',d.ctx));
 });
+
+
+test('sound limit stops repeats without clearing acknowledgement and resets for a new alert',async()=>{
+ const d=dashboard();d.ctx.printers[0].config.notification_sound_limit=1;
+ d.ctx.syncPrinterAlerts();await d.ctx.enableAlertSounds();await settle();
+ const p=d.ctx.printers[0];p.status.state='error';d.ctx.observePrinterAlert(p);
+ await d.ctx.tickPrinterAlerts();assert.equal(d.played.length,1);d.played[0].onended();
+ d.advance(120000);await d.ctx.tickPrinterAlerts();assert.equal(d.played.length,1);assert(d.pending(1));
+ d.ctx.toggleAlertMute(1);d.ctx.toggleAlertMute(1);await settle();assert.equal(d.played.length,1);
+ d.ctx.acknowledgePrinterAlert(1);assert(!d.pending(1));
+ p.status.state='printing';d.ctx.observePrinterAlert(p);p.status.state='error';d.ctx.observePrinterAlert(p);
+ await d.ctx.tickPrinterAlerts();assert.equal(d.played.length,2);assert(d.pending(1));
+});
+
+test('each printer has its own sound limit, and zero keeps repeating',async()=>{
+ const d=dashboard();d.ctx.printers[0].config.notification_sound_limit=2;
+ d.ctx.syncPrinterAlerts();await d.ctx.enableAlertSounds();await settle();
+ for(const p of d.ctx.printers){p.status.state='error';d.ctx.observePrinterAlert(p);}
+ for(let round=0;round<4;round++){
+  for(let i=0;i<2;i++){const before=d.played.length;await d.ctx.tickPrinterAlerts();if(d.played.length>before)d.played.at(-1).onended();}
+  d.advance(60000);
+ }
+ assert.equal(d.played.filter(s=>s.buffer.sound==='/sounds/Cuckoo.mp3').length,2);
+ assert.equal(d.played.filter(s=>s.buffer.sound==='/sounds/RedAlert.mp3').length,4);
+ assert(d.pending(1));assert(d.pending(2));
+});

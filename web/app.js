@@ -1747,6 +1747,7 @@ function openAddModal() {
     document.getElementById('printer-max-bed-temp').value = '0';
     document.getElementById('printer-max-extruder-temp').value = '0';
     document.getElementById('printer-notification-sound').value = '';
+    document.getElementById('printer-notification-sound-limit').value = '0';
     document.getElementById('test-btn').style.display = 'inline-flex';
     onPrinterTypeChange();
     hideTestResult();
@@ -1775,6 +1776,7 @@ async function openEditModal(id) {
     document.getElementById('printer-max-bed-temp').value = cfg.max_bed_temp || '0';
     document.getElementById('printer-max-extruder-temp').value = cfg.max_extruder_temp || '0';
     document.getElementById('printer-notification-sound').value = cfg.notification_sound || '';
+    document.getElementById('printer-notification-sound-limit').value = cfg.notification_sound_limit || 0;
     document.getElementById('test-btn').style.display = 'inline-flex';
     onPrinterTypeChange();
     hideTestResult();
@@ -1973,6 +1975,7 @@ async function savePrinter(e) {
         max_bed_temp: parseFloat(document.getElementById('printer-max-bed-temp').value) || 0,
         max_extruder_temp: parseFloat(document.getElementById('printer-max-extruder-temp').value) || 0,
         notification_sound: document.getElementById('printer-notification-sound').value,
+        notification_sound_limit: Number(document.getElementById('printer-notification-sound-limit').value),
         enabled: true,
     };
 
@@ -2672,7 +2675,7 @@ function observePrinterAlert(printer) {
     let record = printerAlerts.get(cfg.id);
     if (!record) {
         // Initial status establishes the baseline, even if already finished.
-        printerAlerts.set(cfg.id, {condition, sawPrinting: active, pending: false, lastPlayed: 0, generation: 0});
+        printerAlerts.set(cfg.id, {condition, sawPrinting: active, pending: false, lastPlayed: 0, playCount: 0, generation: 0});
         return;
     }
     const completed = finished && record.sawPrinting;
@@ -2685,6 +2688,7 @@ function observePrinterAlert(printer) {
     if (reason) {
         record.reason = reason;
         record.pending = true;
+        record.playCount = 0;
         record.lastPlayed = 0;
         record.generation++;
         if (activeAlertPrinter === cfg.id) stopAlertPlayback();
@@ -2813,10 +2817,15 @@ async function enableAlertSounds() {
     } finally { button.disabled = false; }
 }
 
+function alertSoundLimitReached(id, record) {
+    const limit = printers.find(p => p.config.id === id)?.config.notification_sound_limit || 0;
+    return limit > 0 && (record.playCount || 0) >= limit;
+}
+
 async function tickPrinterAlerts() {
     if (!alertSoundsEnabled || activeAlertSource || alertAudioLoading) return;
     const now = Date.now();
-    const due = [...printerAlerts.entries()].filter(([id, r]) => r.pending && !mutedAlertPrinters.has(id) &&
+    const due = [...printerAlerts.entries()].filter(([id, r]) => r.pending && !mutedAlertPrinters.has(id) && !alertSoundLimitReached(id, r) &&
         (r.lastPlayed === 0 || now - r.lastPlayed >= ALERT_REPEAT_MS)).sort((a, b) => a[1].lastPlayed - b[1].lastPlayed);
     for (const [id, record] of due) {
         const printer = printers.find(p => p.config.id === id);
@@ -2833,7 +2842,7 @@ async function tickPrinterAlerts() {
                 alertBuffers.set(sound, buffer);
             }
             // Ack, mute, removal or a newer state can occur while loading.
-            if (!alertSoundsEnabled || mutedAlertPrinters.has(id) || !record.pending || record.generation !== generation ||
+            if (!alertSoundsEnabled || mutedAlertPrinters.has(id) || !record.pending || record.generation !== generation || alertSoundLimitReached(id, record) ||
                 !printers.some(p => p.config.id === id && p.config.notification_sound === sound && !p.config.maintenance && p.config.enabled !== false)) return;
             const source = alertAudioContext.createBufferSource();
             source.buffer = buffer;
@@ -2845,6 +2854,7 @@ async function tickPrinterAlerts() {
                 if (activeAlertSource === source) { activeAlertSource = null; activeAlertPrinter = null; }
             };
             source.start();
+            record.playCount = (record.playCount || 0) + 1;
             record.lastPlayed = Date.now();
         } catch (e) {
             stopAlertPlayback();

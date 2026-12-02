@@ -1,5 +1,10 @@
 # Changelog
 
+## v2026.12.02.1
+
+- Add a per-printer Notification Sound Limit below sound selection: 0 defaults to unlimited, while positive values cap sound plays per alert without clearing the acknowledgement button.
+- Save limits in the database and configuration backups, and reset play counts for each new alert.
+
 ## v2026.11.30.1
 
 - Use an explicit binary transport for the app’s live-camera frame reader to avoid iPhone/WebKit native multipart handling, preserving stall detection and automatic reconnection.

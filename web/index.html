@@ -123,7 +123,12 @@
                         <option value="Cuckoo.mp3">Cuckoo</option>
                         <option value="RedAlert.mp3">Red Alert</option>
                     </select>
-                    <div class="form-hint">Browser alerts for errors, filament-change requests, and confirmed print completion repeat every 60 seconds until acknowledged. Click Enable sounds on each viewing device. Keep the page open and awake for alerts.</div>
+                    <div class="form-hint">Browser alerts for errors, filament-change requests, and confirmed print completion repeat every 60 seconds up to the configured limit or until acknowledged. Click Enable sounds on each viewing device. Keep the page open and awake for alerts.</div>
+                </div>
+                <div class="form-group">
+                    <label for="printer-notification-sound-limit">Notification Sound Limit</label>
+                    <input id="printer-notification-sound-limit" type="number" min="0" step="1" value="0" required>
+                    <div class="form-hint">Maximum sound plays per alert on this device. 0 = unlimited (default). Acknowledge Alert stays visible until acknowledged.</div>
                 </div>
                 <div class="test-result" id="test-result"></div>
                 <div class="form-actions">

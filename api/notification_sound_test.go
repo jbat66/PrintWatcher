@@ -18,3 +18,14 @@ func TestRejectUnbundledPrinterSound(t *testing.T) {
 		}
 	}
 }
+
+func TestRejectInvalidNotificationSoundLimit(t *testing.T) {
+	h, _ := newTestHandler(t)
+	for _, limit := range []string{"-1", "1.5"} {
+		w := httptest.NewRecorder()
+		h.addPrinter(w, httptest.NewRequest(http.MethodPost, "/api/printers", strings.NewReader(`{"name":"Printer","url":"http://printer.local","api_key":"test","notification_sound_limit":`+limit+`}`)))
+		if w.Code != http.StatusBadRequest {
+			t.Fatalf("accepted limit %s: %d", limit, w.Code)
+		}
+	}
+}

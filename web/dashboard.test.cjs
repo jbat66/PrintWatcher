@@ -402,3 +402,16 @@ test('initial paused status establishes baseline; PAUSED job state is recognized
  p.status={state:'printing',job:{job_state:'PRINTING'}};d.ctx.observePrinterAlert(p);
  p.status={state:'busy',job:{job_state:'PAUSED'}};d.ctx.observePrinterAlert(p);assert(d.pending(1));
 });
+
+
+test('pending alert highlights only its card until acknowledged despite mute, sound cap, or recovery',async()=>{
+ const d=dashboard(),p=d.ctx.printers[0];p.config.notification_sound_limit=1;
+ d.ctx.syncPrinterAlerts();await d.ctx.enableAlertSounds();await settle();
+ p.status={state:'paused',job:{job_state:'PAUSED'}};d.ctx.observePrinterAlert(p);d.ctx.renderBrowserAlerts();
+ assert(d.cards.get(1).names.has('card-alert-pending'));assert(!d.cards.get(2).names.has('card-alert-pending'));
+ await d.ctx.tickPrinterAlerts();d.played.at(-1).onended();d.advance(60000);await d.ctx.tickPrinterAlerts();
+ d.ctx.toggleAlertMute(1);assert(d.cards.get(1).names.has('card-alert-pending'));
+ p.status={state:'printing',job:{job_state:'PRINTING'}};d.ctx.observePrinterAlert(p);d.replaceCard(1);d.ctx.renderBrowserAlerts();
+ assert(d.cards.get(1).names.has('card-alert-pending'));
+ d.ctx.acknowledgePrinterAlert(1);assert(!d.cards.get(1).names.has('card-alert-pending'));
+});

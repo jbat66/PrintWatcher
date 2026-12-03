@@ -2741,6 +2741,14 @@ function toggleAlertMute(id) {
 }
 
 function renderBrowserAlerts() {
+    // Pending acknowledgement, not audio playback or current printer state,
+    // controls the card highlight. Reapply after incremental/card rebuilds.
+    for (const printer of printers) {
+        const card = document.querySelector(`[data-printer-id="${printer.config.id}"]`);
+        if (!card) continue;
+        if (printerAlerts.get(printer.config.id)?.pending) card.classList.add('card-alert-pending');
+        else card.classList.remove('card-alert-pending');
+    }
     const controls = document.getElementById('browser-alert-controls');
     if (!controls) return;
     controls.hidden = (alertSoundsEnabled && !alertAudioNotice) || !printers.some(p => p.config.notification_sound && p.config.enabled !== false && !p.config.maintenance);

@@ -1343,3 +1343,9 @@ body.printer-zoom-open #printer-list > :not(.printer-zoomed) { display: none; }
 @media (max-width: 768px) {
     .printer-zoomed .webcam-wrapper:not(.camera-focused) .webcam-container { height: clamp(200px, 40dvh, 450px); }
 }
+
+/* Keep unacknowledged alerts visible even after a pause/error clears or audio stops. */
+.printer-card.card-alert-pending {
+    background: var(--warning-bg);
+    border-color: var(--warning);
+}

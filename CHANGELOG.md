@@ -1,5 +1,9 @@
 # Changelog
 
+## v2026.12.02.4
+
+- Make pending alerts more visible with a bright orange (#FB923C) card background, thick matching border, and black plain header text, while retaining camera and status-box styling.
+
 ## v2026.12.02.3
 
 - Highlight printer cards with an amber background while an alert awaits acknowledgement, including in Zoom mode and after muting, reaching the sound limit, or recovery of the printer state.

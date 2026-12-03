@@ -1346,6 +1346,16 @@ body.printer-zoom-open #printer-list > :not(.printer-zoomed) { display: none; }
 
 /* Keep unacknowledged alerts visible even after a pause/error clears or audio stops. */
 .printer-card.card-alert-pending {
-    background: var(--warning-bg);
-    border-color: var(--warning);
+    background: #FB923C;
+    border: 4px solid #FB923C;
+    opacity: 1;
+}
+.card-alert-pending > .printer-header .printer-name,
+.card-alert-pending > .printer-header .printer-model,
+.card-alert-pending > .printer-header .printer-sound-status,
+.card-alert-pending > .printer-header .diagnostic-results,
+.card-alert-pending .file-and-progress .print-filename,
+.card-alert-pending .file-and-progress .progress-label,
+.card-alert-pending .file-and-progress .progress-value {
+    color: #000;
 }

@@ -2658,6 +2658,7 @@ function printerAlertCondition(status) {
     const message = status.state_message || '';
     if (['paused', 'attention', 'error'].includes(status.state) && /filament|m600|run[ -]?out/i.test(message)) return 'Change filament';
     if (status.state === 'error' || status.state === 'attention' || jobState === 'ERROR') return 'Printer error';
+    if (status.state === 'paused' || jobState === 'PAUSED') return 'Print paused';
     return '';
 }
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## v2026.12.02.2
+
+- Sound browser alerts when a printer enters Paused, including AI-triggered and manual pauses, using its configured sound, repeat limit, mute, and acknowledgement controls.
+- Avoid rearming acknowledged alerts for repeated reports of the same pause; retain specific filament-change alerts.
+
 ## v2026.12.02.1
 
 - Add a per-printer Notification Sound Limit below sound selection: 0 defaults to unlimited, while positive values cap sound plays per alert without clearing the acknowledgement button.

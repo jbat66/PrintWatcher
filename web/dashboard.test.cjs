@@ -129,10 +129,10 @@ test('acknowledge during a sound download prevents late playback', async () => {
 });
 
 
-test('only errors, filament requests and confirmed completion trigger new alerts', () => {
+test('errors, pauses, filament requests and confirmed completion trigger new alerts', () => {
     const d = dashboard(); d.ctx.syncPrinterAlerts();
     const p = d.ctx.printers[0];
-    for (const state of ['paused','printing','busy','idle','offline','disconnected','printing']) {
+    for (const state of ['printing','busy','idle','offline','disconnected','printing']) {
         p.status = {state, job: {job_state: state.toUpperCase()}};
         d.ctx.observePrinterAlert(p); assert(!d.pending(1), state);
     }
@@ -379,4 +379,26 @@ test('each printer has its own sound limit, and zero keeps repeating',async()=>{
  assert.equal(d.played.filter(s=>s.buffer.sound==='/sounds/Cuckoo.mp3').length,2);
  assert.equal(d.played.filter(s=>s.buffer.sound==='/sounds/RedAlert.mp3').length,4);
  assert(d.pending(1));assert(d.pending(2));
+});
+
+
+test('AI or manual pauses alert once per transition and respect the sound limit',async()=>{
+ const d=dashboard(),p=d.ctx.printers[0];p.config.notification_sound_limit=1;
+ d.ctx.syncPrinterAlerts();await d.ctx.enableAlertSounds();await settle();
+ p.status={state:'paused',state_message:'AI detected a print issue',job:{job_state:'PAUSED'}};
+ d.ctx.observePrinterAlert(p);assert(d.pending(1));
+ assert.equal(vm.runInContext('printerAlerts.get(1).reason',d.ctx),'Print paused');
+ await d.ctx.tickPrinterAlerts();assert.equal(d.played.length,1);d.played[0].onended();
+ d.ctx.observePrinterAlert(p);d.advance(120000);await d.ctx.tickPrinterAlerts();assert.equal(d.played.length,1);assert(d.pending(1));
+ d.ctx.acknowledgePrinterAlert(1);d.ctx.observePrinterAlert(p);assert(!d.pending(1));
+ p.status={state:'printing',job:{job_state:'PRINTING'}};d.ctx.observePrinterAlert(p);
+ p.status={state:'paused',job:{job_state:'PAUSED'}};d.ctx.observePrinterAlert(p);
+ await d.ctx.tickPrinterAlerts();assert.equal(d.played.length,2);
+});
+
+test('initial paused status establishes baseline; PAUSED job state is recognized',()=>{
+ const d=dashboard(),p=d.ctx.printers[0];p.status={state:'paused',job:{job_state:'PAUSED'}};
+ d.ctx.syncPrinterAlerts();assert(!d.pending(1));
+ p.status={state:'printing',job:{job_state:'PRINTING'}};d.ctx.observePrinterAlert(p);
+ p.status={state:'busy',job:{job_state:'PAUSED'}};d.ctx.observePrinterAlert(p);assert(d.pending(1));
 });

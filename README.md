@@ -172,7 +172,7 @@ The top **Upload** menu includes PrusaLink and U1/Klipper printers, grouped by m
 
 ### Slicer print targets
 
-Create a target under Settings → Slicer print targets, pinned to one printer. In PrusaSlicer or OrcaSlicer, add a physical printer using the **PrusaLink** host type and set:
+Create a target under Settings → Slicer print targets, pinned to a PrusaLink or Snapmaker U1/Klipper printer. PrusaLink targets accept `.gcode` and `.bgcode` and upload to USB/removable storage; U1/Klipper targets accept `.gcode` only and upload to Moonraker’s `gcodes` storage. Unsupported file types are rejected before staging. In PrusaSlicer or OrcaSlicer, add a physical printer using the **PrusaLink** host type for either printer platform (PrintWatcher translates the upload to the destination printer’s API) and set:
 
 - **Host:** the URL shown on the target, `http://<printwatcher-host>:<port>/ingest/<label>` (the target's label or numeric id both work)
 - **API key / password:** the target's own API key, sent by the slicer as the `X-Api-Key` header. It is separate from your login and from the status API key, and this endpoint does not use the login session.

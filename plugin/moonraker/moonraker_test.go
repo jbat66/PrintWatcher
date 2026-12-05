@@ -128,3 +128,49 @@ func TestRemainingTimeSources(t *testing.T) {
 		})
 	}
 }
+
+func TestSlicerUploadStorageAndOptionalPrint(t *testing.T) {
+	for _, printAfter := range []bool{false, true} {
+		uploads, starts := 0, 0
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch r.URL.Path {
+			case "/server/files/upload":
+				uploads++
+				if err := r.ParseMultipartForm(1 << 20); err != nil {
+					t.Error(err)
+					return
+				}
+				defer r.MultipartForm.RemoveAll()
+				if r.FormValue("root") != "gcodes" {
+					t.Error("upload did not use gcodes root")
+				}
+				file, header, err := r.FormFile("file")
+				if err != nil {
+					t.Error(err)
+					return
+				}
+				file.Close()
+				if header.Filename != "part.gcode" {
+					t.Error("wrong upload filename")
+				}
+				fmt.Fprint(w, `{"item":{"path":"confirmed.gcode","modified":1}}`)
+			case "/printer/print/start":
+				starts++
+				if r.URL.Query().Get("filename") != "confirmed.gcode" {
+					t.Error("did not start confirmed uploaded path")
+				}
+				fmt.Fprint(w, `{"result":"ok"}`)
+			default:
+				t.Error("unexpected request " + r.URL.Path)
+				http.NotFound(w, r)
+			}
+		}))
+		p := New(models.PrinterConfig{URL: server.URL, APIKey: "key"})
+		p.client = server.Client()
+		_, _, err := p.UploadFile(context.Background(), "gcodes", "part.gcode", []byte("G28"), printAfter)
+		server.Close()
+		if err != nil || uploads != 1 || (printAfter && starts != 1) || (!printAfter && starts != 0) {
+			t.Fatalf("upload=%d starts=%d err=%v", uploads, starts, err)
+		}
+	}
+}

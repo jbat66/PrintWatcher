@@ -1,5 +1,11 @@
 # Changelog
 
+## v2026.12.05.1
+
+- Include Snapmaker U1/Klipper printers in Slicer Print Targets alongside PrusaLink printers.
+- Validate slicer uploads by destination printer before staging, and route upload-only, queued, print-after-upload, and retry transfers to the correct storage.
+- Document using the PrusaLink slicer host protocol for both platforms, with .gcode-only uploads for U1/Klipper.
+
 ## v2026.12.02.4
 
 - Make pending alerts more visible with a bright orange (#FB923C) card background, thick matching border, and black plain header text, while retaining camera and status-box styling.

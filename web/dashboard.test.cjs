@@ -415,3 +415,14 @@ test('pending alert highlights only its card until acknowledged despite mute, so
  assert(d.cards.get(1).names.has('card-alert-pending'));
  d.ctx.acknowledgePrinterAlert(1);assert(!d.cards.get(1).names.has('card-alert-pending'));
 });
+
+
+test('slicer print target options include PrusaLink and U1/Klipper printers',()=>{
+ const d=dashboard();d.ctx.esc=value=>String(value);
+ d.ctx.printers=[{config:{id:1,name:'Core One',type:'prusalink'}},{config:{id:2,name:'U1',type:'snapmaker-u1'}},{config:{id:3,name:'Other',type:'octoprint'}}];
+ const app=fs.readFileSync(__dirname+'/app.js','utf8');
+ vm.runInContext(app.slice(app.indexOf('function populateIngestKeyPrinterOptions'),app.indexOf('function openAddIngestKeyModal')),d.ctx);
+ d.ctx.populateIngestKeyPrinterOptions(2);
+ const html=d.element('ingestkey-printer').innerHTML;
+ assert.match(html,/value="1"/);assert.match(html,/value="2" selected/);assert(!html.includes('Other'));
+});

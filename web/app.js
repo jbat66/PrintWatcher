@@ -1374,7 +1374,7 @@ function printerName(printerID) {
 function populateIngestKeyPrinterOptions(selectedId) {
     const select = document.getElementById('ingestkey-printer');
     select.innerHTML = printers
-        .filter(p => p.config.type === 'prusalink')
+        .filter(p => ['prusalink', 'snapmaker-u1'].includes(p.config.type))
         .map(p => `<option value="${p.config.id}" ${p.config.id === selectedId ? 'selected' : ''}>${esc(p.config.name)}</option>`)
         .join('');
 }

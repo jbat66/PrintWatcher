@@ -1278,12 +1278,22 @@ func (p *Poller) RelayIngestJob(ctx context.Context, jobID, printerID int64) {
 		p.db.SetIngestJobFailed(jobID, "failed to load job: "+err.Error())
 		return
 	}
+	printer, err := p.db.GetPrinter(printerID)
+	if err != nil {
+		p.db.SetIngestJobFailed(jobID, "printer not found")
+		return
+	}
+	storage, err := models.PrinterUploadStorage(printer.Type, job.Filename)
+	if err != nil {
+		p.db.SetIngestJobFailed(jobID, err.Error())
+		return
+	}
 	data, err := os.ReadFile(job.FilePath)
 	if err != nil {
 		p.db.SetIngestJobFailed(jobID, "failed to read staged file: "+err.Error())
 		return
 	}
-	if err := p.UploadFile(ctx, printerID, "usb", job.Filename, data, false); err != nil {
+	if err := p.UploadFile(ctx, printerID, storage, job.Filename, data, false); err != nil {
 		p.db.SetIngestJobFailed(jobID, err.Error())
 		return
 	}

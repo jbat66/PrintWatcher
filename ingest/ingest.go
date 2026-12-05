@@ -120,10 +120,8 @@ func (h *Handler) version(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// upload handles PUT api/v1/files/{storage}/{path...}. storage is accepted
-// but ignored - the real relay to the target printer always uses "usb"
-// (plugin/prusalink's UploadFile already enforces this; PrusaLink's internal
-// flash storage is read-only over the network API regardless of auth).
+// upload accepts the slicer's PrusaLink-compatible path. The selected
+// printer determines allowed file types and destination storage.
 func (h *Handler) upload(w http.ResponseWriter, r *http.Request, target *models.IngestTarget, storagePath string) {
 	if r.Method != http.MethodPut {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
@@ -135,6 +133,18 @@ func (h *Handler) upload(w http.ResponseWriter, r *http.Request, target *models.
 		return
 	}
 	filename := filepath.Base(segments[1])
+
+	if target.PrinterID != nil {
+		printer, err := h.db.GetPrinter(*target.PrinterID)
+		if err != nil {
+			http.Error(w, "target printer not found", http.StatusBadRequest)
+			return
+		}
+		if _, err := models.PrinterUploadStorage(printer.Type, filename); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+	}
 
 	r.Body = http.MaxBytesReader(w, r.Body, maxUploadBytes)
 	data, err := io.ReadAll(r.Body)

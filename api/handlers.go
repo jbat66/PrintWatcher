@@ -2420,6 +2420,12 @@ func plugIsOn(status *models.PrinterStatus, plugID string) bool {
 func (h *Handler) runDispatch(job models.IngestJob, printer models.PrinterConfig) {
 	defer h.poller.BroadcastRefresh()
 
+	storage, err := models.PrinterUploadStorage(printer.Type, job.Filename)
+	if err != nil {
+		h.db.SetIngestJobFailed(job.ID, err.Error())
+		return
+	}
+
 	// Printer API reachability is ground truth over a plug's reported on/off -
 	// a plug can go unresponsive on the network while the printer itself is
 	// already powered on, and trying to toggle a dead plug just hangs the
@@ -2461,7 +2467,7 @@ func (h *Handler) runDispatch(job models.IngestJob, printer models.PrinterConfig
 	// retry (retryIngestJob) for a job that originally staged without
 	// Print-After-Upload, which shouldn't start printing just because a
 	// human retried the transfer.
-	if err := h.poller.UploadFile(h.ctx, printer.ID, "usb", job.Filename, data, job.PrintAfter); err != nil {
+	if err := h.poller.UploadFile(h.ctx, printer.ID, storage, job.Filename, data, job.PrintAfter); err != nil {
 		h.db.SetIngestJobFailed(job.ID, err.Error())
 		return
 	}

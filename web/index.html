@@ -283,6 +283,7 @@
                 <div class="form-group">
                     <label for="ingestkey-printer">Printer</label>
                     <select id="ingestkey-printer"></select>
+                    <div class="form-hint">PrusaLink accepts .gcode and .bgcode; Snapmaker U1/Klipper accepts .gcode only. Select PrusaLink as the slicer host type for both.</div>
                     <div class="form-hint">Files the slicer sends here relay to this printer automatically — no manual step. "Upload" relays once it's online; "Upload and Print" also powers it on if it's off.</div>
                 </div>
                 <div class="form-group">
@@ -365,7 +366,7 @@
 
             <div class="settings-section">
                 <h3>Slicer print targets</h3>
-                <div class="form-hint">Lets PrusaSlicer/OrcaSlicer's "Send to printer" (Physical Printer, PrusaLink mode) stage a file here for a model bucket. Dispatch a staged job to a specific printer from its dashboard card.</div>
+                <div class="form-hint">Lets PrusaSlicer/OrcaSlicer send files to a selected PrusaLink or Snapmaker U1/Klipper printer through PrintWatcher. Use the PrusaLink host type in the slicer for either printer type. Upload relays when online; Upload and Print can power on the printer first.</div>
                 <div id="settings-ingestkey-list" style="margin-top:0.5rem"></div>
                 <button class="btn btn-primary" onclick="closeModal();openAddIngestKeyModal()" style="margin-top:0.75rem">+ Add print target</button>
             </div>

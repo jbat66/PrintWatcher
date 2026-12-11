@@ -1,5 +1,10 @@
 # Changelog
 
+## v2026.12.11.1
+
+- Show the printer-reported next filament-change countdown in parentheses beside Remaining, and its estimated clock time beside ETA, in normal and zoomed printer cards.
+- Read PrusaLink filament_change_in while preserving missing/null values and a change due now; omit parentheses when no countdown is available.
+
 ## v2026.12.05.1
 
 - Include Snapmaker U1/Klipper printers in Slicer Print Targets alongside PrusaLink printers.

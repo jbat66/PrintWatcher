@@ -426,3 +426,17 @@ test('slicer print target options include PrusaLink and U1/Klipper printers',()=
  const html=d.element('ingestkey-printer').innerHTML;
  assert.match(html,/value="1"/);assert.match(html,/value="2" selected/);assert(!html.includes('Other'));
 });
+
+
+test('remaining and ETA include filament change only when supplied, and clear on update',()=>{
+ const app=fs.readFileSync(__dirname+'/app.js','utf8');
+ const el={innerHTML:''};const ctx={Date,Number,formatTime:null};vm.createContext(ctx);
+ vm.runInContext(app.slice(app.indexOf('function formatTime('),app.indexOf('function esc(')),ctx);
+ const job={remaining_secs:2220,filament_change_in:1200};
+ assert.match(ctx.jobTimeReading(job,false),/^37m <span[^>]*>\(20m\)<\/span>$/);
+ assert(ctx.jobTimeReading(job,true).includes(`(${ctx.computeETA(1200,true)})`));
+ for(const value of [undefined,null,-1]){job.filament_change_in=value;assert.equal(ctx.jobTimeReading(job,false),'37m');}
+ job.filament_change_in=0;assert(ctx.jobTimeReading(job,false).includes('(0m)'));assert(!ctx.jobTimeReading(job,true).includes('(--') );
+ job.filament_change_in=1200;ctx.setJobTimeReading({querySelector:()=>el},'remaining',job,false);assert(el.innerHTML.includes('(20m)'));
+ delete job.filament_change_in;ctx.setJobTimeReading({querySelector:()=>el},'remaining',job,false);assert.equal(el.innerHTML,'37m');
+});

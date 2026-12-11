@@ -856,8 +856,8 @@ function renderPrintingStats(cfg, status, hasRealCam) {
     const job = status.job;
     const progress = Math.round(job.progress || 0);
     const elapsed = formatTime(job.elapsed_secs);
-    const remaining = formatTime(job.remaining_secs);
-    const eta = computeETA(job.remaining_secs);
+    const remaining = jobTimeReading(job, false);
+    const eta = jobTimeReading(job, true);
     const temps = status.temps;
 
     const tempCells = [];
@@ -1048,8 +1048,8 @@ function updateCard(card, printer) {
         const bar = card.querySelector('[data-field="progress-bar"]');
         if (bar) bar.style.width = `${progress}%`;
         setText(card, 'elapsed', formatTime(job.elapsed_secs));
-        setText(card, 'remaining', formatTime(job.remaining_secs));
-        setText(card, 'eta', computeETA(job.remaining_secs));
+        setJobTimeReading(card, 'remaining', job, false);
+        setJobTimeReading(card, 'eta', job, true);
         setTemperature(card, 'hotend', temps.hotend_actual, `${Math.round(temps.hotend_target)}°C`);
         setTemperature(card, 'bed', temps.bed_actual, `${Math.round(temps.bed_target)}°C`);
         if (temps.has_chamber) {
@@ -2209,8 +2209,22 @@ function formatTime(totalSecs) {
     return `${m}m`;
 }
 
-function computeETA(remainingSecs) {
-    if (!remainingSecs || remainingSecs <= 0) return '--';
+// Parentheses describe the next reported filament change, not print completion.
+function jobTimeReading(job, eta) {
+    const main = eta ? computeETA(job.remaining_secs) : formatTime(job.remaining_secs);
+    const change = job.filament_change_in;
+    if (!Number.isFinite(change) || change < 0) return main;
+    const next = eta ? computeETA(change, true) : change === 0 ? '0m' : formatTime(change);
+    return `${main} <span class="filament-change-time" title="${eta ? 'ETA for next filament change' : 'Time until next filament change'}">(${next})</span>`;
+}
+
+function setJobTimeReading(card, field, job, eta) {
+    const el = card.querySelector(`[data-field="${field}"]`);
+    if (el) el.innerHTML = jobTimeReading(job, eta);
+}
+
+function computeETA(remainingSecs, allowZero = false) {
+    if (!Number.isFinite(remainingSecs) || remainingSecs < 0 || (!allowZero && remainingSecs === 0)) return '--';
     const eta = new Date(Date.now() + remainingSecs * 1000);
     return eta.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
 }

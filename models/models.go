@@ -97,14 +97,16 @@ type Temperatures struct {
 }
 
 type JobInfo struct {
-	FileName       string  `json:"file_name"`
-	Progress       float64 `json:"progress"`
-	ElapsedSecs    int     `json:"elapsed_secs"`
-	RemainingSecs  int     `json:"remaining_secs"`
-	EstimatedTotal int     `json:"estimated_total"`
-	CurrentLayer   int     `json:"current_layer"`
-	TotalLayers    int     `json:"total_layers"`
-	FilamentUsedMM float64 `json:"filament_used_mm"`
+	// Nil means no reported filament change; zero means it is due now.
+	FilamentChangeIn *int    `json:"filament_change_in,omitempty"`
+	FileName         string  `json:"file_name"`
+	Progress         float64 `json:"progress"`
+	ElapsedSecs      int     `json:"elapsed_secs"`
+	RemainingSecs    int     `json:"remaining_secs"`
+	EstimatedTotal   int     `json:"estimated_total"`
+	CurrentLayer     int     `json:"current_layer"`
+	TotalLayers      int     `json:"total_layers"`
+	FilamentUsedMM   float64 `json:"filament_used_mm"`
 	// FilePath is the plugin-native ref for re-fetching this exact file
 	// (e.g. PrusaLink's "/usb/SPOOLD~1.BGC") - distinct from FileName, which
 	// is the human-readable display name and NOT a valid path segment (the

@@ -69,6 +69,8 @@ Plugin architecture — new platforms should be straightforward to add.
 
 ### PrusaLink
 
+- Next filament-change countdown and ETA, when reported by the printer — Remaining shows `37m (20m)` and ETA shows the print finish time followed by the filament-change time in parentheses. These appear in normal and Zoom cards; no extra value is shown when unavailable.
+
 - Snapshot only — no live stream from the printer's own camera (assign an HTTP or RTSP camera for a live feed)
 - No native power control over the API — use a directly-configured smart plug instead
 - Keepalive ping — keeps idle printers' wifi up; paused while the printer is off

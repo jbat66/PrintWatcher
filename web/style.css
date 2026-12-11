@@ -1359,3 +1359,8 @@ body.printer-zoom-open #printer-list > :not(.printer-zoomed) { display: none; }
 .card-alert-pending .file-and-progress .progress-value {
     color: #000;
 }
+
+.filament-change-time { font-size: 0.7em; white-space: nowrap; }
+.stat-box-reading .stat-value:has(.filament-change-time) {
+    font-size: clamp(0.9rem, 8cqi, 1.75rem);
+}

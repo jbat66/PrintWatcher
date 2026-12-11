@@ -192,6 +192,14 @@ func (p *Plugin) GetStatus(ctx context.Context) (*models.PrinterStatus, error) {
 				FileMTimestamp: jr.File.MTimestamp,
 			}
 
+			change := jr.FilamentChangeIn
+			if sr.Job != nil && (sr.Job.ID == 0 || sr.Job.ID == jr.ID) && sr.Job.FilamentChangeIn != nil {
+				change = sr.Job.FilamentChangeIn
+			}
+			if change != nil && *change >= 0 {
+				status.Job.FilamentChangeIn = change
+			}
+
 			p.mu.Lock()
 			p.lastJobID = jr.ID
 			p.mu.Unlock()
@@ -796,18 +804,20 @@ type statusResponse struct {
 		TargetBed    float64 `json:"target_bed"`
 	} `json:"printer"`
 	Job *struct {
-		ID       int     `json:"id"`
-		Progress float64 `json:"progress"`
+		ID               int     `json:"id"`
+		Progress         float64 `json:"progress"`
+		FilamentChangeIn *int    `json:"filament_change_in"`
 	} `json:"job"`
 }
 
 type jobResponse struct {
-	ID            int     `json:"id"`
-	State         string  `json:"state"`
-	Progress      float64 `json:"progress"`
-	TimePrinting  int     `json:"time_printing"`
-	TimeRemaining int     `json:"time_remaining"`
-	File          struct {
+	FilamentChangeIn *int    `json:"filament_change_in"`
+	ID               int     `json:"id"`
+	State            string  `json:"state"`
+	Progress         float64 `json:"progress"`
+	TimePrinting     int     `json:"time_printing"`
+	TimeRemaining    int     `json:"time_remaining"`
+	File             struct {
 		DisplayName string `json:"display_name"`
 		Name        string `json:"name"`
 		Size        int64  `json:"size"`

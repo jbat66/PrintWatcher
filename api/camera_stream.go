@@ -17,6 +17,12 @@ import (
 
 const cameraStallTimeout = 15 * time.Second
 
+// Some printers expose only MJPEG, even on their snapshot URL. Extract one
+// complete JPEG for SNAP and notification attachments instead of holding a stream.
+func cameraSnapshot(source io.Reader, contentType string) ([]byte, error) {
+	return camera.ReadMJPEGSnapshot(source, contentType)
+}
+
 // Watch complete frames, rather than socket activity: headers or a partial
 // JPEG must not keep a broken upstream stream alive indefinitely.
 func relayCameraStream(ctx context.Context, w http.ResponseWriter, source io.ReadCloser, contentType string, timeout time.Duration) error {

@@ -1,5 +1,11 @@
 # Changelog
 
+## v2026.12.14.1
+
+- Add Elegoo Centauri Carbon 2 as a configurable printer type, using its LAN MQTT registration and full-status requests for monitoring and pause/resume/cancel controls.
+- Add serial-number and LAN-access-code setup guidance, built-in camera viewing, and JPEG extraction for snapshots and notification images.
+- Test against simulated MQTT/status responses; document that physical-printer verification and CC2 file-transfer support remain outstanding.
+
 ## v2026.12.11.1
 
 - Show the printer-reported next filament-change countdown in parentheses beside Remaining, and its estimated clock time beside ETA, in normal and zoomed printer cards.

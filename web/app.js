@@ -802,7 +802,7 @@ function renderPrinterCard(printer) {
         controlHTML = `<span class="print-controls" data-field="print-controls"><button class="btn btn-sm btn-primary" onclick="event.stopPropagation();confirmAction(this, () => controlPrint(${cfg.id},'resume'))"><span class="icon-play"></span> Resume</button><button class="btn btn-sm btn-danger" onclick="event.stopPropagation();confirmAction(this, () => controlPrint(${cfg.id},'cancel'))"><span class="icon-stop"></span> Cancel</button></span>`;
     }
 
-    const filesHTML = `<button class="btn btn-sm btn-files" onclick="event.stopPropagation();openFileManager(${cfg.id})">Files</button>`;
+    const filesHTML = cfg.type === 'elegoo-cc2' ? '' : `<button class="btn btn-sm btn-files" onclick="event.stopPropagation();openFileManager(${cfg.id})">Files</button>`;
     const historyHTML = `<button class="btn btn-sm btn-history" onclick="event.stopPropagation();openPrintHistory(${cfg.id})">History</button>`;
 
     return `
@@ -1722,9 +1722,15 @@ function onPrinterTypeChange() {
     const type = document.getElementById('printer-type').value;
     const isPrusalink = type === 'prusalink';
     const isU1 = type === 'snapmaker-u1';
-    document.getElementById('username-group').style.display = isPrusalink ? '' : 'none';
-    document.getElementById('apikey-label').textContent = isPrusalink ? 'Password' : 'API key';
-    document.getElementById('printer-apikey').placeholder = isPrusalink ? 'Your PrusaLink password' : 'API key';
+    const isCC2 = type === 'elegoo-cc2';
+    document.getElementById('cc2-hint').hidden = !isCC2;
+    document.getElementById('username-label').textContent = isCC2 ? 'Printer serial number' : 'Username';
+    document.getElementById('printer-username').required = isCC2;
+    document.getElementById('printer-username').placeholder = isCC2 ? 'Serial number from printer settings' : 'maker';
+    if (isCC2 && document.getElementById('printer-username').value === 'maker') document.getElementById('printer-username').value = '';
+    document.getElementById('username-group').style.display = (isPrusalink || isCC2) ? '' : 'none';
+    document.getElementById('apikey-label').textContent = isCC2 ? 'LAN access code' : isPrusalink ? 'Password' : 'API key';
+    document.getElementById('printer-apikey').placeholder = isCC2 ? 'LAN access code' : isPrusalink ? 'Your PrusaLink password' : 'API key';
     document.getElementById('printer-url').placeholder = isU1 ? 'http://printer-address:7125' : 'http://192.168.1.40';
     if (isPrusalink && !document.getElementById('printer-username').value) {
         document.getElementById('printer-username').value = 'maker';
@@ -1969,7 +1975,7 @@ async function savePrinter(e) {
         hide_model: document.getElementById('printer-hide-model').checked,
         url: document.getElementById('printer-url').value.replace(/\/+$/, ''),
         api_key: document.getElementById('printer-apikey').value,
-        username: printerType === 'prusalink' ? document.getElementById('printer-username').value : '',
+        username: ['prusalink', 'elegoo-cc2'].includes(printerType) ? document.getElementById('printer-username').value : '',
         poll_interval: parseInt(document.getElementById('printer-poll').value) || 10,
         idle_timeout_minutes: parseInt(document.getElementById('printer-idle-timeout').value) || 0,
         max_bed_temp: parseFloat(document.getElementById('printer-max-bed-temp').value) || 0,
@@ -2031,7 +2037,7 @@ async function testConnection() {
 
     try {
         const testBody = {type: printerType, url: printerURL, api_key: apiKey};
-        if (printerType === 'prusalink') {
+        if (['prusalink', 'elegoo-cc2'].includes(printerType)) {
             testBody.username = document.getElementById('printer-username').value;
         }
         const resp = await fetch('/api/test', {

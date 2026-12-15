@@ -440,3 +440,16 @@ test('remaining and ETA include filament change only when supplied, and clear on
  job.filament_change_in=1200;ctx.setJobTimeReading({querySelector:()=>el},'remaining',job,false);assert(el.innerHTML.includes('(20m)'));
  delete job.filament_change_in;ctx.setJobTimeReading({querySelector:()=>el},'remaining',job,false);assert.equal(el.innerHTML,'37m');
 });
+
+
+test('CC2 settings use serial number and LAN code and restore other printer forms',()=>{
+ const d=dashboard();const app=fs.readFileSync(__dirname+'/app.js','utf8');
+ for(const id of ['printer-type','cc2-hint','username-label','printer-username','username-group','apikey-label','printer-apikey','printer-url']){d.element(id).style={};}
+ vm.runInContext(app.slice(app.indexOf('function onPrinterTypeChange()'),app.indexOf('function openAddModal()')),d.ctx);
+ d.element('printer-type').value='elegoo-cc2';d.element('printer-username').value='maker';d.ctx.onPrinterTypeChange();
+ assert.equal(d.element('username-label').textContent,'Printer serial number');assert.equal(d.element('printer-username').required,true);
+ assert.equal(d.element('printer-username').value,'');assert.equal(d.element('apikey-label').textContent,'LAN access code');
+ assert.equal(d.element('cc2-hint').hidden,false);assert.equal(d.element('username-group').style.display,'');
+ d.element('printer-type').value='snapmaker-u1';d.ctx.onPrinterTypeChange();
+ assert.equal(d.element('printer-username').required,false);assert.equal(d.element('cc2-hint').hidden,true);assert.equal(d.element('username-group').style.display,'none');
+});

@@ -3,7 +3,7 @@
 # PrintWatcher
 ![Build Status](https://img.shields.io/github/actions/workflow/status/jbat66/PrintWatcher/build.yaml) ![License](https://img.shields.io/badge/License-AGPL--3.0-blue.svg)
 
-A self-hosted dashboard for monitoring multiple 3D printers — OctoPrint, PrusaLink, and Snapmaker U1 — from a single web interface.
+A self-hosted dashboard for monitoring multiple 3D printers — OctoPrint, PrusaLink, Snapmaker U1/Klipper, and Elegoo Centauri Carbon 2 — from a single web interface.
 
 I originally wrote a Bash script to monitor my Prusa Core One+. I wanted a large display I could see across the room, along with an alert sound. It worked for a while, but I had to run it on Linux or Windows’ WSL. Then I discovered [PrintSpy](https://github.com/ccmpbll/printspy) on Unraid as a Docker application and thought it was great. I wanted to add more and take it in a slightly different direction, so I forked it and built PrintWatcher with the help of Codex.
 
@@ -38,6 +38,8 @@ Each printer gets a row in the dashboard: webcam/snapshot, progress/ETA, temps, 
 - **Snapmaker U1 or other Klipper** — supported through Moonraker, including the U1 built-in camera when exposed by Moonraker
 
 
+- **Elegoo Centauri Carbon 2** — LAN MQTT monitoring, print controls, and built-in camera support; tested against simulated protocol responses, awaiting physical-printer verification.
+
 Plugin architecture — new platforms should be straightforward to add.
 
 ## Features
@@ -50,7 +52,7 @@ Plugin architecture — new platforms should be straightforward to add.
 - Automatic live-camera recovery — reconnects after 15 seconds without a complete frame, with retries backing off from 2 to 30 seconds.
 - Live-camera recovery preserves Zoom and enlarged views; hidden-tab connections resume when the app becomes visible again.
 - Print control — pause, resume, cancel
-- File Manager per printer — browse every file on its storage, one-click reprint, download, or delete, thumbnail and material/tool previews for every file (native on OctoPrint, cached from the file's own metadata on PrusaLink)
+- File Manager for OctoPrint, PrusaLink, and U1/Klipper printers — browse every file on its storage, one-click reprint, download, or delete, thumbnail and material/tool previews for every file (native on OctoPrint, cached from the file's own metadata on PrusaLink)
 - Print history per printer, with configurable retention (days, 0 = keep forever) and real thumbnails per entry
 - Pushover notifications — print started/checkpoints/complete/failed/error, each independently configurable: priority, sound, image source (camera/thumbnail/none), and custom title/message templates
 - Smart plug power control via a directly-configured Tasmota device, independent of any platform plugin, assignable to any printer — HTTP-direct (default) or MQTT (push-based, opt-in per plug)
@@ -85,6 +87,16 @@ Plugin architecture — new platforms should be straightforward to add.
 - Print progress, ETA, active tool and bed temperatures, chamber temperature when available, and the active print’s thumbnail
 - Moonraker print controls and `.gcode` file management, with upload-only or **Print immediately**
 - U1 built-in camera support when exposed by Moonraker — SNAP shows its latest image and LIVE refreshes it once per second; an assigned HTTP or RTSP camera takes precedence
+
+### Elegoo Centauri Carbon 2
+
+- Local monitoring through the printer’s MQTT broker: printer state, progress, elapsed/remaining time, ETA, layers, hotend/bed temperatures, and chamber temperature when reported.
+- Pause, resume, and cancel through the CC2 command protocol; existing browser alerts, history tracking, smart plugs, diagnostics, and Zoom work with the reported state.
+- Built-in camera LIVE view on port 8080, with SNAP and notification images extracted from the MJPEG feed. Assigned HTTP or RTSP cameras override the built-in camera.
+- In Settings → Add Printer, select **Elegoo Centauri Carbon 2**. Enable **LAN-only mode** on the printer and enter its HTTP base address, **Printer serial number**, and **LAN access code**. The SDK’s factory access-code default is `123456` if unchanged. Use **Test Connection** before saving. No separate MQTT broker configuration is required.
+- Requires outbound access to the printer’s MQTT port **1883** and camera port **8080**. No cloud login or firmware replacement is required for the LAN integration.
+- File browsing, uploads, slicer targets, reprinting, and plate thumbnails are not implemented for this printer type; use ElegooSlicer for file operations. This integration uses the Carbon **2** protocol, not the original Centauri Carbon protocol.
+- Protocol implementation follows [Elegoo’s CC2 SDK](https://github.com/ELEGOO-3D/elegoo-link/tree/main/src/lan/adapters/elegoo_fdm_cc2). Built-in camera behavior is described in the [CC2 protocol observations](https://github.com/danielcherubini/elegoo-homeassistant/blob/main/docs/CC2_PROTOCOL.md). Physical-printer validation is still needed; firmware differences may affect behavior.
 
 ## Quick start
 

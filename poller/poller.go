@@ -7,6 +7,7 @@ import (
 	"io"
 	"log"
 	"log/slog"
+	"mime"
 	"net/http"
 	"os"
 	"strconv"
@@ -956,6 +957,10 @@ func (p *Poller) fetchImageURL(ctx context.Context, id int64, url string, direct
 
 	if resp.StatusCode != http.StatusOK {
 		return nil, "", fmt.Errorf("http %d", resp.StatusCode)
+	}
+	if kind, _, _ := mime.ParseMediaType(resp.Header.Get("Content-Type")); kind == "multipart/x-mixed-replace" {
+		data, err := camera.ReadMJPEGSnapshot(resp.Body, resp.Header.Get("Content-Type"))
+		return data, "image/jpeg", err
 	}
 	data, err := io.ReadAll(io.LimitReader(resp.Body, maxNotifyImageBytes+1))
 	if err != nil {

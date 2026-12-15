@@ -253,6 +253,10 @@ func (h *Handler) addPrinter(w http.ResponseWriter, r *http.Request) {
 		NotificationSoundLimit: req.NotificationSoundLimit,
 	}
 
+	if p.Type == "elegoo-cc2" && strings.TrimSpace(p.Username) == "" {
+		jsonError(w, "CC2 printer serial number is required", http.StatusBadRequest)
+		return
+	}
 	if p.NotificationSoundLimit < 0 {
 		jsonError(w, "notification sound limit must be a non-negative integer", http.StatusBadRequest)
 		return
@@ -384,6 +388,10 @@ func (h *Handler) updatePrinter(w http.ResponseWriter, r *http.Request, id int64
 	current, err := h.db.GetPrinter(id)
 	if err != nil {
 		jsonError(w, "printer not found", http.StatusNotFound)
+		return
+	}
+	if p.Type == "elegoo-cc2" && strings.TrimSpace(p.Username) == "" {
+		jsonError(w, "CC2 printer serial number is required", http.StatusBadRequest)
 		return
 	}
 	if p.NotificationSoundLimit < 0 {
@@ -1829,6 +1837,17 @@ func (h *Handler) handleSnapshotProxy(w http.ResponseWriter, r *http.Request) {
 		h.logOnce(fmt.Sprintf("snapshot-status-%d", id), 30*time.Second, "[snapshot:%d] unexpected status %d from %s", id, resp.StatusCode, snapshotURL)
 	}
 
+	if kind, _, _ := mime.ParseMediaType(resp.Header.Get("Content-Type")); resp.StatusCode == http.StatusOK && kind == "multipart/x-mixed-replace" {
+		frame, err := cameraSnapshot(resp.Body, resp.Header.Get("Content-Type"))
+		if err != nil {
+			http.Error(w, "failed to read camera snapshot", http.StatusBadGateway)
+			return
+		}
+		w.Header().Set("Content-Type", "image/jpeg")
+		w.Header().Set("Cache-Control", "no-store")
+		w.Write(frame)
+		return
+	}
 	w.Header().Set("Content-Type", safeImageType(resp.Header.Get("Content-Type")))
 	w.Header().Set("Cache-Control", "no-cache, no-store")
 	w.WriteHeader(resp.StatusCode)

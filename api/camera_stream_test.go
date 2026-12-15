@@ -103,3 +103,14 @@ func TestSnapshotLiveStopsAfterFreshFramesFail(t *testing.T) {
 		t.Fatalf("expected stale-frame timeout, got %v", err)
 	}
 }
+
+func TestSnapshotExtractsOneJPEGFromMJPEG(t *testing.T) {
+	wire := "--cam\r\nContent-Type: image/jpeg\r\n\r\n\xff\xd8same\xff\xd9\r\n--cam--\r\n"
+	frame, err := cameraSnapshot(strings.NewReader(wire), "multipart/x-mixed-replace; boundary=cam")
+	if err != nil || string(frame) != "\xff\xd8same\xff\xd9" {
+		t.Fatalf("frame=%v err=%v", frame, err)
+	}
+	if _, err := cameraSnapshot(strings.NewReader(wire), "image/jpeg"); err == nil {
+		t.Fatal("missing boundary accepted")
+	}
+}

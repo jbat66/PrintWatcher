@@ -83,6 +83,7 @@
                         <option value="octoprint">OctoPrint</option>
                         <option value="prusalink">PrusaLink</option>
                         <option value="snapmaker-u1">Snapmaker U1 or other Klipper</option>
+                        <option value="elegoo-cc2">Elegoo Centauri Carbon 2</option>
                     </select>
                 </div>
                 <div class="form-group">
@@ -90,13 +91,14 @@
                     <input type="url" id="printer-url" placeholder="http://192.168.1.40" required>
                 </div>
                 <div class="form-group" id="username-group" style="display:none">
-                    <label for="printer-username">Username</label>
+                    <label for="printer-username" id="username-label">Username</label>
                     <input type="text" id="printer-username" placeholder="maker" value="maker">
                 </div>
                 <div class="form-group">
                     <label for="printer-apikey" id="apikey-label">API key</label>
                     <input type="text" id="printer-apikey" placeholder="API key" required>
                 </div>
+                <div class="form-hint" id="cc2-hint" hidden>Enable LAN-only mode on the CC2. Enter its serial number and LAN access code (factory default 123456, if unchanged). Monitoring, pause/resume/cancel, and camera viewing are supported. Use ElegooSlicer for file transfers. No separate MQTT broker setting is needed.</div>
                 <div class="form-group">
                     <label for="printer-poll">Poll interval (seconds)</label>
                     <input type="number" id="printer-poll" value="10" min="5" max="300">

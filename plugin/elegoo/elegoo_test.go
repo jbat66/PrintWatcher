@@ -7,7 +7,9 @@ import (
 	"io"
 	"net"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/eclipse/paho.mqtt.golang/packets"
 	"github.com/jbat66/PrintWatcher/models"
@@ -67,95 +69,191 @@ func TestControlMethodsAndInputValidation(t *testing.T) {
 	}
 }
 
+// Simulate firmware that rejects re-registration on an established connection.
+func cc2Broker(conn net.Conn, clientID string, events chan<- string) error {
+	defer conn.Close()
+	subscribed := map[string]bool{}
+	registered := false
+	publish := func(topic string, payload []byte) error {
+		out := packets.NewControlPacket(packets.Publish).(*packets.PublishPacket)
+		out.TopicName = topic
+		out.Payload = payload
+		return out.Write(conn)
+	}
+	for {
+		packet, err := packets.ReadPacket(conn)
+		if err != nil {
+			if err == io.EOF || strings.Contains(err.Error(), "closed") {
+				return nil
+			}
+			return err
+		}
+		switch v := packet.(type) {
+		case *packets.ConnectPacket:
+			if v.Username != "elegoo" || string(v.Password) != "access-code" {
+				return fmt.Errorf("incorrect credentials")
+			}
+			ack := packets.NewControlPacket(packets.Connack).(*packets.ConnackPacket)
+			if err := ack.Write(conn); err != nil {
+				return err
+			}
+		case *packets.SubscribePacket:
+			for _, topic := range v.Topics {
+				subscribed[topic] = true
+			}
+			ack := packets.NewControlPacket(packets.Suback).(*packets.SubackPacket)
+			ack.MessageID = v.MessageID
+			ack.ReturnCodes = make([]byte, len(v.Topics))
+			if err := ack.Write(conn); err != nil {
+				return err
+			}
+		case *packets.PublishPacket:
+			if strings.HasSuffix(v.TopicName, "/api_register") {
+				var reg map[string]string
+				if err := json.Unmarshal(v.Payload, &reg); err != nil {
+					return err
+				}
+				topic := "elegoo/SN123/" + reg["request_id"] + "/register_response"
+				if !subscribed[topic] {
+					return fmt.Errorf("registration response not subscribed")
+				}
+				message := "ok"
+				if registered {
+					message = "already registered"
+				}
+				registered = true
+				events <- "register"
+				wire, _ := json.Marshal(map[string]string{"client_id": reg["client_id"], "error": message})
+				if err := publish(topic, wire); err != nil {
+					return err
+				}
+			} else {
+				var req struct {
+					ID     int    `json:"id"`
+					Method int    `json:"method"`
+					Type   string `json:"type"`
+				}
+				json.Unmarshal(v.Payload, &req)
+				if !registered || v.TopicName != "elegoo/SN123/"+clientID+"/api_request" {
+					return fmt.Errorf("wrong command topic or missing registration")
+				}
+				if req.Type == "PING" {
+					events <- "heartbeat"
+					if err := publish("elegoo/SN123/"+clientID+"/api_response", []byte(`{"type":"PONG"}`)); err != nil {
+						return err
+					}
+					continue
+				}
+				if req.Method != 1002 && req.Method != 1021 && req.Method != 1022 && req.Method != 1023 {
+					return fmt.Errorf("wrong command %d", req.Method)
+				}
+				events <- "command"
+				wire := []byte(fmt.Sprintf(`{"id":%d,"result":{"error_code":0,"machine_status":{"status":1}}}`, req.ID))
+				if err := publish("elegoo/SN123/"+clientID+"/api_response", wire); err != nil {
+					return err
+				}
+			}
+		case *packets.DisconnectPacket:
+			events <- "disconnect"
+			return nil
+		}
+	}
+}
+
 func TestMQTTRegistrationAndFullStatusRequest(t *testing.T) {
 	p := New(models.PrinterConfig{URL: "http://printer.local", Username: "SN123", APIKey: "access-code"})
-	clientSide, serverSide := net.Pipe()
-	defer serverSide.Close()
-	p.dial = func(context.Context, string, string) (net.Conn, error) { return clientSide, nil }
+	p.heartbeatEvery = time.Second
+	var dials atomic.Int32
+	events := make(chan string, 32)
 	done := make(chan error, 1)
-	go func() {
-		defer serverSide.Close()
-		subscribed := map[string]bool{}
-		registered := false
-		publish := func(topic string, payload []byte) error {
-			out := packets.NewControlPacket(packets.Publish).(*packets.PublishPacket)
-			out.TopicName = topic
-			out.Payload = payload
-			return out.Write(serverSide)
-		}
-		for {
-			packet, err := packets.ReadPacket(serverSide)
-			if err != nil {
-				done <- err
-				return
-			}
-			switch v := packet.(type) {
-			case *packets.ConnectPacket:
-				if v.Username != "elegoo" || string(v.Password) != "access-code" {
-					done <- fmt.Errorf("incorrect credentials")
-					return
-				}
-				ack := packets.NewControlPacket(packets.Connack).(*packets.ConnackPacket)
-				if err := ack.Write(serverSide); err != nil {
-					done <- err
-					return
-				}
-			case *packets.SubscribePacket:
-				for _, topic := range v.Topics {
-					subscribed[topic] = true
-				}
-				ack := packets.NewControlPacket(packets.Suback).(*packets.SubackPacket)
-				ack.MessageID = v.MessageID
-				ack.ReturnCodes = make([]byte, len(v.Topics))
-				if err := ack.Write(serverSide); err != nil {
-					done <- err
-					return
-				}
-			case *packets.PublishPacket:
-				if strings.HasSuffix(v.TopicName, "/api_register") {
-					var reg map[string]string
-					if err := json.Unmarshal(v.Payload, &reg); err != nil {
-						done <- err
-						return
-					}
-					topic := "elegoo/SN123/" + reg["request_id"] + "/register_response"
-					if !subscribed[topic] {
-						done <- fmt.Errorf("registration response not subscribed")
-						return
-					}
-					registered = true
-					wire, _ := json.Marshal(map[string]string{"client_id": reg["client_id"], "error": "ok"})
-					if err := publish(topic, wire); err != nil {
-						done <- err
-						return
-					}
-				} else {
-					var req struct {
-						ID     int `json:"id"`
-						Method int `json:"method"`
-					}
-					json.Unmarshal(v.Payload, &req)
-					if !registered || req.Method != 1002 || v.TopicName != "elegoo/SN123/"+p.clientID+"/api_request" {
-						done <- fmt.Errorf("wrong command or topic")
-						return
-					}
-					wire := []byte(fmt.Sprintf(`{"id":%d,"result":{"error_code":0,"machine_status":{"status":1}}}`, req.ID))
-					if err := publish("elegoo/SN123/"+p.clientID+"/api_response", wire); err != nil {
-						done <- err
-						return
-					}
-				}
-			case *packets.DisconnectPacket:
-				done <- nil
-				return
-			}
-		}
-	}()
-	got, err := p.GetStatus(context.Background())
-	if err != nil || got.State != models.StateIdle {
-		t.Fatalf("status=%+v err=%v", got, err)
+	p.dial = func(context.Context, string, string) (net.Conn, error) {
+		dials.Add(1)
+		client, server := net.Pipe()
+		go func() { done <- cc2Broker(server, p.clientID, events) }()
+		return client, nil
 	}
-	if err := <-done; err != nil && err != io.EOF {
+	for range 4 {
+		got, err := p.GetStatus(context.Background())
+		if err != nil || got.State != models.StateIdle {
+			t.Fatalf("status=%+v err=%v", got, err)
+		}
+	}
+	if err := p.PausePrint(context.Background()); err != nil {
 		t.Fatal(err)
+	}
+	// Wait for a real application heartbeat, then verify polling still works.
+	deadline := time.After(3 * time.Second)
+	registrations, heartbeats := 0, 0
+wait:
+	for {
+		select {
+		case event := <-events:
+			if event == "register" {
+				registrations++
+			}
+			if event == "heartbeat" {
+				heartbeats++
+				break wait
+			}
+		case <-deadline:
+			t.Fatal("heartbeat not sent")
+		}
+	}
+	if _, err := p.GetStatus(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	p.Close()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	for len(events) > 0 {
+		if <-events == "register" {
+			registrations++
+		}
+	}
+	if dials.Load() != 1 || registrations != 1 || heartbeats != 1 {
+		t.Fatalf("dials=%d registrations=%d heartbeats=%d", dials.Load(), registrations, heartbeats)
+	}
+	if _, err := p.GetStatus(context.Background()); err == nil {
+		t.Fatal("closed plugin reopened a connection")
+	}
+}
+
+func TestMQTTReconnectsAfterBrokerDisconnect(t *testing.T) {
+	p := New(models.PrinterConfig{URL: "http://printer.local", Username: "SN123", APIKey: "access-code"})
+	var dials atomic.Int32
+	events := make(chan string, 32)
+	done := make(chan error, 2)
+	servers := make(chan net.Conn, 2)
+	p.dial = func(context.Context, string, string) (net.Conn, error) {
+		dials.Add(1)
+		client, server := net.Pipe()
+		servers <- server
+		go func() { done <- cc2Broker(server, p.clientID, events) }()
+		return client, nil
+	}
+	if _, err := p.GetStatus(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	p.sessionMu.Lock()
+	old := p.session
+	p.sessionMu.Unlock()
+	(<-servers).Close()
+	select {
+	case <-old.lost:
+	case <-time.After(3 * time.Second):
+		t.Fatal("broker disconnect not detected")
+	}
+	if _, err := p.GetStatus(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	p.Close()
+	for range 2 {
+		if err := <-done; err != nil {
+			t.Fatal(err)
+		}
+	}
+	if dials.Load() != 2 {
+		t.Fatalf("wanted reconnect, dials=%d", dials.Load())
 	}
 }

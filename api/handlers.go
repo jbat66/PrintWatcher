@@ -458,6 +458,9 @@ func (h *Handler) handleTestConnection(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if closer, ok := pl.(io.Closer); ok {
+		defer closer.Close()
+	}
 	if err := pl.Connect(r.Context()); err != nil {
 		jsonResponse(w, map[string]any{"success": false, "error": err.Error()})
 		return
@@ -491,6 +494,9 @@ func (h *Handler) testPrinter(w http.ResponseWriter, r *http.Request, id int64) 
 		return
 	}
 
+	if closer, ok := pl.(io.Closer); ok {
+		defer closer.Close()
+	}
 	if err := pl.Connect(r.Context()); err != nil {
 		jsonResponse(w, map[string]any{"success": false, "error": err.Error()})
 		return

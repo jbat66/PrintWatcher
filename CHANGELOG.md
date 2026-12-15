@@ -1,5 +1,11 @@
 # Changelog
 
+## v2026.12.14.3
+
+- Keep one registered CC2 MQTT connection across polls and controls, with application heartbeats and reconnect-on-loss, instead of repeatedly disconnecting and registering.
+- Close temporary connection-test sessions and release background connections on removal, disable, or shutdown.
+- Show specific CC2 connection failures on offline cards and distinguish registration limits and duplicate registrations.
+
 ## v2026.12.14.2
 
 - Discover the CC2 serial number automatically from its address using authenticated HTTP system information, with directed UDP discovery as a fallback.

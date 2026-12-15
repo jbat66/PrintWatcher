@@ -1032,6 +1032,9 @@ func (p *Poller) sendToAll(msg SSEMessage) {
 }
 
 func (p *Poller) pollLoop(ctx context.Context, id int64, name string, pl plugin.PrinterPlugin, perPrinterSecs int) {
+	if closer, ok := pl.(io.Closer); ok {
+		defer closer.Close()
+	}
 	interval := p.getInterval(perPrinterSecs)
 	log.Printf("starting poller for printer %d (%s) every %s", id, name, interval)
 
@@ -1117,6 +1120,9 @@ func (p *Poller) poll(ctx context.Context, id int64, pl plugin.PrinterPlugin) {
 		status = &models.PrinterStatus{
 			State:       models.StateOffline,
 			LastUpdated: time.Now(),
+		}
+		if pl.Type() == "elegoo-cc2" {
+			status.StateMessage = err.Error()
 		}
 	}
 	if status.Job != nil {

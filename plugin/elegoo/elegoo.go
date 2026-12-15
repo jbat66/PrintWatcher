@@ -12,12 +12,10 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
 
-	mqtt "github.com/eclipse/paho.mqtt.golang"
 	"github.com/jbat66/PrintWatcher/models"
 	"github.com/jbat66/PrintWatcher/netguard"
 	"github.com/jbat66/PrintWatcher/plugin"
@@ -32,6 +30,10 @@ type Plugin struct {
 	clientID        string
 	operations      chan struct{}
 	serialMu        sync.RWMutex
+	sessionMu       sync.Mutex
+	session         *mqttSession
+	closed          bool
+	heartbeatEvery  time.Duration
 	resolvedSerial  string
 	verifiedSerial  string
 	discoveryClient *http.Client
@@ -46,6 +48,7 @@ func New(c models.PrinterConfig) *Plugin {
 	rand.Read(seed)
 	p := &Plugin{config: c, clientID: "0cli" + hex.EncodeToString(seed)[:6], operations: make(chan struct{}, 1)}
 	p.discoveryClient = &http.Client{Transport: netguard.Transport(), Timeout: 2 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	p.heartbeatEvery = 10 * time.Second
 	p.request = p.rpc
 	p.dial = netguard.Transport().DialContext
 	return p
@@ -70,139 +73,6 @@ func (p *Plugin) host() (string, error) {
 		return "", fmt.Errorf("enter the CC2 serial number from the printer settings")
 	}
 	return u.Hostname(), nil
-}
-
-// Short, serialized sessions avoid retaining scarce printer connection slots.
-// Each poll requests a full snapshot (1002), never treating delta events as one.
-func (p *Plugin) rpc(parent context.Context, method int) (json.RawMessage, error) {
-	ctx, cancel := context.WithTimeout(parent, 12*time.Second)
-	defer cancel()
-	select {
-	case p.operations <- struct{}{}:
-		defer func() { <-p.operations }()
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	}
-	host, err := p.host()
-	if err != nil {
-		return nil, err
-	}
-	serial, err := p.resolveSerial(ctx)
-	if err != nil {
-		return nil, err
-	}
-	successful := false
-	defer func() {
-		if !successful && p.config.Username == "" {
-			p.serialMu.Lock()
-			p.resolvedSerial = ""
-			p.verifiedSerial = ""
-			p.serialMu.Unlock()
-		}
-	}()
-	key := make([]byte, 16)
-	if _, err = rand.Read(key); err != nil {
-		return nil, err
-	}
-	registrationID := hex.EncodeToString(key)
-	root := "elegoo/" + serial + "/"
-	regTopic := root + registrationID + "/register_response"
-	responseTopic := root + p.clientID + "/api_response"
-	register := make(chan []byte, 1)
-	responses := make(chan []byte, 8)
-	options := mqtt.NewClientOptions().AddBroker("tcp://" + net.JoinHostPort(host, "1883")).SetClientID(p.clientID).SetUsername("elegoo").SetPassword(p.config.APIKey).SetAutoReconnect(false).SetConnectRetry(false).SetConnectTimeout(3 * time.Second).SetWriteTimeout(2 * time.Second)
-	options.SetCustomOpenConnectionFn(func(_ *url.URL, _ mqtt.ClientOptions) (net.Conn, error) {
-		conn, err := p.dial(ctx, "tcp", net.JoinHostPort(host, "1883"))
-		if err == nil {
-			deadline, _ := ctx.Deadline()
-			conn.SetDeadline(deadline)
-		}
-		return conn, err
-	})
-	options.SetDefaultPublishHandler(func(_ mqtt.Client, m mqtt.Message) {
-		if len(m.Payload()) > 1<<20 {
-			return
-		}
-		data := append([]byte(nil), m.Payload()...)
-		if m.Topic() == regTopic {
-			select {
-			case register <- data:
-			default:
-			}
-		} else if m.Topic() == responseTopic {
-			select {
-			case responses <- data:
-			default:
-			}
-		}
-	})
-	client := mqtt.NewClient(options)
-	defer client.Disconnect(0)
-	wait := func(t mqtt.Token) error {
-		select {
-		case <-t.Done():
-			return t.Error()
-		case <-ctx.Done():
-			return ctx.Err()
-		}
-	}
-	if err := wait(client.Connect()); err != nil {
-		return nil, fmt.Errorf("cannot connect to CC2 MQTT; check LAN-only mode, address and access code")
-	}
-	if err := wait(client.SubscribeMultiple(map[string]byte{regTopic: 0, responseTopic: 0}, nil)); err != nil {
-		return nil, fmt.Errorf("CC2 MQTT subscription failed")
-	}
-	data, _ := json.Marshal(map[string]string{"client_id": p.clientID, "request_id": registrationID})
-	if err := wait(client.Publish(root+"api_register", 0, false, data)); err != nil {
-		return nil, fmt.Errorf("CC2 registration send failed")
-	}
-	select {
-	case data := <-register:
-		var result struct {
-			ClientID string `json:"client_id"`
-			Error    string `json:"error"`
-		}
-		if json.Unmarshal(data, &result) != nil || result.ClientID != p.clientID || result.Error != "ok" {
-			return nil, fmt.Errorf("CC2 registration rejected; close unused slicer/device connections and verify access code")
-		}
-	case <-ctx.Done():
-		return nil, fmt.Errorf("CC2 registration timed out; verify serial number and LAN-only mode")
-	}
-	id := int(time.Now().UnixNano() % 2000000000)
-	data, _ = json.Marshal(map[string]any{"id": id, "method": method, "params": map[string]any{}})
-	if err := wait(client.Publish(root+p.clientID+"/api_request", 0, false, data)); err != nil {
-		return nil, fmt.Errorf("CC2 command send failed")
-	}
-	for {
-		select {
-		case data := <-responses:
-			var response struct {
-				ID     json.RawMessage `json:"id"`
-				Result json.RawMessage `json:"result"`
-				Error  json.RawMessage `json:"error"`
-			}
-			if json.Unmarshal(data, &response) != nil {
-				continue
-			}
-			responseID, _ := strconv.Atoi(strings.Trim(string(response.ID), `"`))
-			if responseID != id {
-				continue
-			}
-			if len(response.Error) > 0 && string(response.Error) != "null" {
-				return nil, fmt.Errorf("CC2 rejected command %d", method)
-			}
-			var result struct {
-				Code int `json:"error_code"`
-			}
-			if len(response.Result) == 0 || json.Unmarshal(response.Result, &result) != nil || result.Code != 0 {
-				return nil, fmt.Errorf("CC2 command %d failed", method)
-			}
-			successful = true
-			return response.Result, nil
-		case <-ctx.Done():
-			return nil, fmt.Errorf("CC2 command %d timed out", method)
-		}
-	}
 }
 
 func (p *Plugin) Connect(ctx context.Context) error { _, err := p.GetStatus(ctx); return err }

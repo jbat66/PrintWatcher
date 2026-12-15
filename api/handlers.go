@@ -223,7 +223,7 @@ type printerRequest struct {
 	URL                    string  `json:"url"`
 	APIKey                 string  `json:"api_key"`
 	Username               string  `json:"username"`
-	Enabled                bool    `json:"enabled"`
+	Enabled                *bool   `json:"enabled"`
 	PollInterval           int     `json:"poll_interval"`
 	IdleTimeoutMinutes     int     `json:"idle_timeout_minutes"`
 	MaxBedTemp             float64 `json:"max_bed_temp"`
@@ -275,14 +275,16 @@ func (h *Handler) addPrinter(w http.ResponseWriter, r *http.Request) {
 	if p.PollInterval <= 0 {
 		p.PollInterval = 10
 	}
-	p.Enabled = true
+	p.Enabled = req.Enabled == nil || *req.Enabled
 
 	if err := h.db.CreatePrinter(&p); err != nil {
 		jsonError(w, "failed to create printer", http.StatusInternalServerError)
 		return
 	}
 
-	h.poller.AddPrinter(h.ctx, p)
+	if p.Enabled {
+		h.poller.AddPrinter(h.ctx, p)
+	}
 	h.poller.BroadcastRefresh()
 	w.WriteHeader(http.StatusCreated)
 	jsonResponse(w, p)
@@ -370,7 +372,6 @@ func (h *Handler) updatePrinter(w http.ResponseWriter, r *http.Request, id int64
 		URL:                    req.URL,
 		APIKey:                 req.APIKey,
 		Username:               req.Username,
-		Enabled:                req.Enabled,
 		PollInterval:           req.PollInterval,
 		IdleTimeoutMinutes:     req.IdleTimeoutMinutes,
 		MaxBedTemp:             req.MaxBedTemp,
@@ -385,6 +386,10 @@ func (h *Handler) updatePrinter(w http.ResponseWriter, r *http.Request, id int64
 	if err != nil {
 		jsonError(w, "printer not found", http.StatusNotFound)
 		return
+	}
+	p.Enabled = current.Enabled
+	if req.Enabled != nil {
+		p.Enabled = *req.Enabled
 	}
 	if p.NotificationSoundLimit < 0 {
 		jsonError(w, "notification sound limit must be a non-negative integer", http.StatusBadRequest)

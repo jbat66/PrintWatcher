@@ -463,3 +463,19 @@ test('CC2 connection test accepts a blank serial and fills discovered identity f
  d.ctx.fetch=async(_url,request)=>{const data=JSON.parse(request.body);assert.equal(data.username,'');return {json:async()=>({success:true,serial_number:'AUTO_SN',name:'CC2'})};};
  await d.ctx.testConnection();assert.equal(d.element('printer-username').value,'AUTO_SN');assert.equal(d.element('printer-name').value,'CC2');assert.match(d.element('test-result').textContent,/discovered/);
 });
+
+
+test('hidden printers leave the dashboard but remain available in settings', () => {
+ const d=dashboard(),app=fs.readFileSync(__dirname+'/app.js','utf8');
+ d.ctx.printers[0].config.enabled=false;
+ Object.assign(d.ctx,{prevPrinterIDs:[],syncPrinterAlerts(){},updatePowerControls(){},renderIngestBanners(){},refreshCameraFocus(){},refreshPrinterZoom(){},refreshDiagnostics(){},renderBrowserAlerts(){},renderPrinterCard:p=>`card-${p.config.id}`});
+ vm.runInContext(app.slice(app.indexOf('function updateDashboard()'),app.indexOf('function renderMaintenanceCard(')),d.ctx);
+ d.ctx.updateDashboard();assert.equal(d.element('printer-list').innerHTML,'card-2');assert.equal(d.ctx.printers.length,2);
+ d.ctx.printers[1].config.enabled=false;d.ctx.updateDashboard();assert.match(d.element('printer-list').innerHTML,/All printers are hidden/);
+ d.ctx.printers[0].config.enabled=true;d.ctx.updateDashboard();assert.equal(d.element('printer-list').innerHTML,'card-1');
+});
+
+test('hiding a printer stops its running diagnostics',()=>{
+ const d=dashboard();d.ctx.toggleDiagnostics(1);d.ctx.printers[0].config.enabled=false;d.ctx.refreshDiagnostics();
+ assert.equal(vm.runInContext('printerDiagnostics.has(1)',d.ctx),false);
+});

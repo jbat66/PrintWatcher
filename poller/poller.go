@@ -251,7 +251,7 @@ func (p *Poller) AddPrinter(parentCtx context.Context, config models.PrinterConf
 	p.mu.Lock()
 	defer p.mu.Unlock()
 
-	if p.closing {
+	if p.closing || !config.Enabled || config.Maintenance {
 		return
 	}
 	p.baseCtx = parentCtx

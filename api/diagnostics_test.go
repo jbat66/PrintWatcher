@@ -33,7 +33,7 @@ func TestDiagnosticPingParsing(t *testing.T) {
 
 func TestDiagnosticsCameraTargetsAndNoStore(t *testing.T) {
 	h, database := newTestHandler(t)
-	p := &models.PrinterConfig{Name: "test", Type: "snapmaker-u1", URL: "http://127.0.0.1:7125", PollInterval: 10}
+	p := &models.PrinterConfig{Name: "test", Enabled: true, Type: "snapmaker-u1", URL: "http://127.0.0.1:7125", PollInterval: 10}
 	if err := database.CreatePrinter(p); err != nil {
 		t.Fatal(err)
 	}

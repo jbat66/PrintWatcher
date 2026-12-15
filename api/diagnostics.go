@@ -112,6 +112,10 @@ func (h *Handler) getDiagnostics(w http.ResponseWriter, r *http.Request, id int6
 		jsonError(w, "printer not found", http.StatusNotFound)
 		return
 	}
+	if !p.Enabled {
+		jsonError(w, "printer is hidden; enable it in Settings first", http.StatusConflict)
+		return
+	}
 	select {
 	case diagnosticSlots <- struct{}{}:
 		defer func() { <-diagnosticSlots }()

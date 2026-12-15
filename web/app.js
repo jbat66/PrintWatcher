@@ -138,7 +138,7 @@ function showConnectionBanner(show) {
 }
 
 function updatePowerControls() {
-    const hasPower = printers?.some(p => p.status?.power?.length > 0);
+    const hasPower = printers?.some(p => p.config.enabled !== false && p.status?.power?.length > 0);
     document.getElementById('power-controls').style.display = hasPower ? 'inline-flex' : 'none';
 }
 
@@ -688,26 +688,32 @@ async function fetchPrinters() {
 function updateDashboard() {
     syncPrinterAlerts();
     const list = document.getElementById('printer-list');
+    const visiblePrinters = (printers || []).filter(p => p.config.enabled !== false);
 
-    if (!printers || printers.length === 0) {
+    if (visiblePrinters.length === 0) {
         updatePowerControls();
         list.innerHTML = `
             <div class="empty-state">
-                <h2>No printers configured</h2>
-                <p>Open settings to add your first printer.</p>
+                <h2>${printers.length ? 'All printers are hidden' : 'No printers configured'}</h2>
+                <p>${printers.length ? 'Open settings to show a printer again.' : 'Open settings to add your first printer.'}</p>
                 <button class="btn btn-primary" onclick="openSettings()">Open settings</button>
             </div>`;
         prevPrinterIDs = [];
+        refreshCameraFocus();
+        refreshPrinterZoom();
+        refreshDiagnostics();
+        refreshLiveCameras();
+        renderBrowserAlerts();
         return;
     }
 
     updatePowerControls();
 
-    const currentIDs = printers.map(p => `${p.config.id}:${p.has_camera}:${p.has_snapshot_live}:${p.config.maintenance}`);
+    const currentIDs = visiblePrinters.map(p => `${p.config.id}:${p.has_camera}:${p.has_snapshot_live}:${p.config.maintenance}`);
     const structureChanged = JSON.stringify(currentIDs) !== JSON.stringify(prevPrinterIDs);
 
     if (structureChanged) {
-        list.innerHTML = printers.map(p => renderPrinterCard(p)).join('');
+        list.innerHTML = visiblePrinters.map(p => renderPrinterCard(p)).join('');
         prevPrinterIDs = currentIDs;
         renderIngestBanners();
     }
@@ -736,6 +742,7 @@ function renderMaintenanceCard(printer) {
 
 function renderPrinterCard(printer) {
     const cfg = printer.config;
+    if (cfg.enabled === false) return '';
     if (cfg.maintenance) return renderMaintenanceCard(printer);
     const status = printer.status;
     const state = status ? status.state : 'offline';
@@ -1660,7 +1667,7 @@ function renderSettingsPrinterList() {
                     <button class="reorder-btn" onclick="movePrinter(${cfg.id},1)" ${isLast ? 'disabled' : ''} title="Move down">&#9660;</button>
                 </div>
                 <div class="settings-printer-info">
-                    <span class="settings-printer-name">${esc(cfg.name)}</span>
+                    <span class="settings-printer-name">${esc(cfg.name)}${cfg.enabled === false ? ' (Hidden)' : ''}</span>
                     <span class="settings-printer-url">${esc(cfg.url)} (${esc(p.display_name)})</span>
                 </div>
                 <div class="settings-printer-actions">
@@ -1744,6 +1751,7 @@ function openAddModal() {
     document.getElementById('printer-name').value = '';
     document.getElementById('printer-model').value = '';
     document.getElementById('printer-hide-model').checked = false;
+    document.getElementById('printer-hide').checked = false;
     document.getElementById('printer-type').value = 'octoprint';
     document.getElementById('printer-url').value = '';
     document.getElementById('printer-username').value = 'maker';
@@ -1773,6 +1781,7 @@ async function openEditModal(id) {
     document.getElementById('printer-name').value = cfg.name;
     document.getElementById('printer-model').value = cfg.model || '';
     document.getElementById('printer-hide-model').checked = !!cfg.hide_model;
+    document.getElementById('printer-hide').checked = cfg.enabled === false;
     document.getElementById('printer-type').value = cfg.type;
     document.getElementById('printer-url').value = cfg.url;
     document.getElementById('printer-apikey').value = '';
@@ -1857,7 +1866,7 @@ function openUploadModal() {
     const groups = Object.create(null);
     const ungrouped = [];
     for (const p of printers) {
-        if (!['prusalink', 'snapmaker-u1'].includes(p.config.type)) continue;
+        if (p.config.enabled === false || !['prusalink', 'snapmaker-u1'].includes(p.config.type)) continue;
         if (p.config.model) {
             (groups[p.config.model] = groups[p.config.model] || []).push(p);
         } else {
@@ -1982,7 +1991,7 @@ async function savePrinter(e) {
         max_extruder_temp: parseFloat(document.getElementById('printer-max-extruder-temp').value) || 0,
         notification_sound: document.getElementById('printer-notification-sound').value,
         notification_sound_limit: Number(document.getElementById('printer-notification-sound-limit').value),
-        enabled: true,
+        enabled: !document.getElementById('printer-hide').checked,
     };
 
     try {
@@ -2432,7 +2441,7 @@ function stopDiagnostics(id) {
 
 function refreshDiagnostics() {
     for (const [id, record] of printerDiagnostics) {
-        if (!printers.some(p => p.config.id === id)) stopDiagnostics(id);
+        if (!printers.some(p => p.config.id === id && p.config.enabled !== false)) stopDiagnostics(id);
         else renderDiagnostics(id, record);
     }
 }
@@ -2649,7 +2658,7 @@ function refreshCameraFocus() {
     if (focusedPrinterID === null) return;
     const printer = printers.find(p => p.config.id === focusedPrinterID);
     const wrapper = document.querySelector(`[data-printer-id="${focusedPrinterID}"] .webcam-wrapper`);
-    if (!printer || printer.config.maintenance || !wrapper || getWebcamMode(focusedPrinterID) !== 'live') {
+    if (!printer || printer.config.enabled === false || printer.config.maintenance || !wrapper || getWebcamMode(focusedPrinterID) !== 'live') {
         closeCameraFocus(); return;
     }
     wrapper.classList.add('camera-focused');

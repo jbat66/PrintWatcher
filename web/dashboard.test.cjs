@@ -447,9 +447,19 @@ test('CC2 settings use serial number and LAN code and restore other printer form
  for(const id of ['printer-type','cc2-hint','username-label','printer-username','username-group','apikey-label','printer-apikey','printer-url']){d.element(id).style={};}
  vm.runInContext(app.slice(app.indexOf('function onPrinterTypeChange()'),app.indexOf('function openAddModal()')),d.ctx);
  d.element('printer-type').value='elegoo-cc2';d.element('printer-username').value='maker';d.ctx.onPrinterTypeChange();
- assert.equal(d.element('username-label').textContent,'Printer serial number');assert.equal(d.element('printer-username').required,true);
+ assert.equal(d.element('username-label').textContent,'Printer serial number (optional)');assert.equal(d.element('printer-username').required,false);
  assert.equal(d.element('printer-username').value,'');assert.equal(d.element('apikey-label').textContent,'LAN access code');
  assert.equal(d.element('cc2-hint').hidden,false);assert.equal(d.element('username-group').style.display,'');
  d.element('printer-type').value='snapmaker-u1';d.ctx.onPrinterTypeChange();
  assert.equal(d.element('printer-username').required,false);assert.equal(d.element('cc2-hint').hidden,true);assert.equal(d.element('username-group').style.display,'none');
+});
+
+
+test('CC2 connection test accepts a blank serial and fills discovered identity for saving',async()=>{
+ const d=dashboard();const app=fs.readFileSync(__dirname+'/app.js','utf8');
+ vm.runInContext(app.slice(app.indexOf('async function testConnection()'),app.indexOf('// General settings')),d.ctx);
+ for(const [id,value] of Object.entries({'printer-url':'http://printer.local','printer-apikey':'code','printer-type':'elegoo-cc2','printer-username':'','printer-name':''})){d.element(id).value=value;}
+ d.element('test-result').style={};
+ d.ctx.fetch=async(_url,request)=>{const data=JSON.parse(request.body);assert.equal(data.username,'');return {json:async()=>({success:true,serial_number:'AUTO_SN',name:'CC2'})};};
+ await d.ctx.testConnection();assert.equal(d.element('printer-username').value,'AUTO_SN');assert.equal(d.element('printer-name').value,'CC2');assert.match(d.element('test-result').textContent,/discovered/);
 });

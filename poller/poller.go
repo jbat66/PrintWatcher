@@ -1086,6 +1086,17 @@ func (p *Poller) poll(ctx context.Context, id int64, pl plugin.PrinterPlugin) {
 			prevLiveURL = live.SnapshotLiveURL()
 		}
 		status, err = pl.GetStatus(ctx)
+		if err == nil {
+			if discovered, ok := pl.(plugin.DiscoveredConfig); ok {
+				if cfg, available := discovered.DiscoveredConfig(); available && cfg.ID == id {
+					if changed, saveErr := p.db.SaveDiscoveredPrinterIdentity(cfg); saveErr != nil {
+						slog.Debug("Could not save discovered printer identity", "printer", id, "err", saveErr)
+					} else if changed {
+						p.BroadcastRefresh()
+					}
+				}
+			}
+		}
 		snapshotLiveChanged = hasSnapshotLive && prevLiveURL != live.SnapshotLiveURL()
 		if pp != nil {
 			pp.lastRequest = time.Now()

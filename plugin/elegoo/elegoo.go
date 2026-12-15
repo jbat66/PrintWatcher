@@ -14,6 +14,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	mqtt "github.com/eclipse/paho.mqtt.golang"
@@ -27,18 +28,24 @@ func init() {
 }
 
 type Plugin struct {
-	config     models.PrinterConfig
-	clientID   string
-	operations chan struct{}
+	config          models.PrinterConfig
+	clientID        string
+	operations      chan struct{}
+	serialMu        sync.RWMutex
+	resolvedSerial  string
+	verifiedSerial  string
+	discoveryClient *http.Client
 	// Injectable request transport for offline mapping/control tests.
 	request func(context.Context, int) (json.RawMessage, error)
 	dial    func(context.Context, string, string) (net.Conn, error)
 }
 
 func New(c models.PrinterConfig) *Plugin {
+	c.Username = strings.TrimSpace(c.Username)
 	seed := make([]byte, 16)
 	rand.Read(seed)
 	p := &Plugin{config: c, clientID: "0cli" + hex.EncodeToString(seed)[:6], operations: make(chan struct{}, 1)}
+	p.discoveryClient = &http.Client{Transport: netguard.Transport(), Timeout: 2 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	p.request = p.rpc
 	p.dial = netguard.Transport().DialContext
 	return p
@@ -59,7 +66,7 @@ func (p *Plugin) host() (string, error) {
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || (u.Path != "" && u.Path != "/") {
 		return "", fmt.Errorf("enter the printer's HTTP base address")
 	}
-	if !serialPattern.MatchString(p.config.Username) {
+	if p.config.Username != "" && !serialPattern.MatchString(p.config.Username) {
 		return "", fmt.Errorf("enter the CC2 serial number from the printer settings")
 	}
 	return u.Hostname(), nil
@@ -68,7 +75,7 @@ func (p *Plugin) host() (string, error) {
 // Short, serialized sessions avoid retaining scarce printer connection slots.
 // Each poll requests a full snapshot (1002), never treating delta events as one.
 func (p *Plugin) rpc(parent context.Context, method int) (json.RawMessage, error) {
-	ctx, cancel := context.WithTimeout(parent, 8*time.Second)
+	ctx, cancel := context.WithTimeout(parent, 12*time.Second)
 	defer cancel()
 	select {
 	case p.operations <- struct{}{}:
@@ -80,7 +87,19 @@ func (p *Plugin) rpc(parent context.Context, method int) (json.RawMessage, error
 	if err != nil {
 		return nil, err
 	}
-	serial := p.config.Username
+	serial, err := p.resolveSerial(ctx)
+	if err != nil {
+		return nil, err
+	}
+	successful := false
+	defer func() {
+		if !successful && p.config.Username == "" {
+			p.serialMu.Lock()
+			p.resolvedSerial = ""
+			p.verifiedSerial = ""
+			p.serialMu.Unlock()
+		}
+	}()
 	key := make([]byte, 16)
 	if _, err = rand.Read(key); err != nil {
 		return nil, err
@@ -178,6 +197,7 @@ func (p *Plugin) rpc(parent context.Context, method int) (json.RawMessage, error
 			if len(response.Result) == 0 || json.Unmarshal(response.Result, &result) != nil || result.Code != 0 {
 				return nil, fmt.Errorf("CC2 command %d failed", method)
 			}
+			successful = true
 			return response.Result, nil
 		case <-ctx.Done():
 			return nil, fmt.Errorf("CC2 command %d timed out", method)
@@ -191,7 +211,13 @@ func (p *Plugin) GetStatus(ctx context.Context) (*models.PrinterStatus, error) {
 	if err != nil {
 		return nil, err
 	}
-	return decodeStatus(data)
+	status, err := decodeStatus(data)
+	if err == nil {
+		p.serialMu.Lock()
+		p.verifiedSerial = p.resolvedSerial
+		p.serialMu.Unlock()
+	}
+	return status, err
 }
 
 func decodeStatus(data []byte) (*models.PrinterStatus, error) {

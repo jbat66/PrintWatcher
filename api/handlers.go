@@ -253,10 +253,6 @@ func (h *Handler) addPrinter(w http.ResponseWriter, r *http.Request) {
 		NotificationSoundLimit: req.NotificationSoundLimit,
 	}
 
-	if p.Type == "elegoo-cc2" && strings.TrimSpace(p.Username) == "" {
-		jsonError(w, "CC2 printer serial number is required", http.StatusBadRequest)
-		return
-	}
 	if p.NotificationSoundLimit < 0 {
 		jsonError(w, "notification sound limit must be a non-negative integer", http.StatusBadRequest)
 		return
@@ -390,10 +386,6 @@ func (h *Handler) updatePrinter(w http.ResponseWriter, r *http.Request, id int64
 		jsonError(w, "printer not found", http.StatusNotFound)
 		return
 	}
-	if p.Type == "elegoo-cc2" && strings.TrimSpace(p.Username) == "" {
-		jsonError(w, "CC2 printer serial number is required", http.StatusBadRequest)
-		return
-	}
 	if p.NotificationSoundLimit < 0 {
 		jsonError(w, "notification sound limit must be a non-negative integer", http.StatusBadRequest)
 		return
@@ -472,7 +464,13 @@ func (h *Handler) handleTestConnection(w http.ResponseWriter, r *http.Request) {
 	}
 
 	name := pl.GetPrinterName(r.Context())
-	jsonResponse(w, map[string]any{"success": true, "name": name})
+	result := map[string]any{"success": true, "name": name}
+	if discovered, ok := pl.(plugin.DiscoveredConfig); ok {
+		if cfg, available := discovered.DiscoveredConfig(); available {
+			result["serial_number"] = cfg.Username
+		}
+	}
+	jsonResponse(w, result)
 }
 
 func (h *Handler) testPrinter(w http.ResponseWriter, r *http.Request, id int64) {

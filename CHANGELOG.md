@@ -1,5 +1,11 @@
 # Changelog
 
+## v2026.12.14.2
+
+- Discover the CC2 serial number automatically from its address using authenticated HTTP system information, with directed UDP discovery as a fallback.
+- Save verified discovered serials without overwriting manual values or edits to connection settings; fill the optional serial field after a successful connection test.
+- Label manual serial-number entry as optional in configuration and remove the mandatory-serial validation.
+
 ## v2026.12.14.1
 
 - Add Elegoo Centauri Carbon 2 as a configurable printer type, using its LAN MQTT registration and full-status requests for monitoring and pause/resume/cancel controls.

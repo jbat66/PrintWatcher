@@ -1724,9 +1724,9 @@ function onPrinterTypeChange() {
     const isU1 = type === 'snapmaker-u1';
     const isCC2 = type === 'elegoo-cc2';
     document.getElementById('cc2-hint').hidden = !isCC2;
-    document.getElementById('username-label').textContent = isCC2 ? 'Printer serial number' : 'Username';
-    document.getElementById('printer-username').required = isCC2;
-    document.getElementById('printer-username').placeholder = isCC2 ? 'Serial number from printer settings' : 'maker';
+    document.getElementById('username-label').textContent = isCC2 ? 'Printer serial number (optional)' : 'Username';
+    document.getElementById('printer-username').required = false;
+    document.getElementById('printer-username').placeholder = isCC2 ? 'Leave blank to discover automatically' : 'maker';
     if (isCC2 && document.getElementById('printer-username').value === 'maker') document.getElementById('printer-username').value = '';
     document.getElementById('username-group').style.display = (isPrusalink || isCC2) ? '' : 'none';
     document.getElementById('apikey-label').textContent = isCC2 ? 'LAN access code' : isPrusalink ? 'Password' : 'API key';
@@ -2049,6 +2049,10 @@ async function testConnection() {
         if (data.success) {
             el.className = 'test-result success';
             el.textContent = 'Connection successful!';
+            if (printerType === 'elegoo-cc2' && data.serial_number) {
+                document.getElementById('printer-username').value = data.serial_number;
+                el.textContent = 'Connection successful! Serial number discovered; save to keep it.';
+            }
             const nameField = document.getElementById('printer-name');
             if (!nameField.value && data.name) {
                 nameField.value = data.name;

@@ -76,6 +76,12 @@ type MetadataDownloader interface {
 	DownloadFileForMetadata(ctx context.Context, path, displayName string) ([]byte, error)
 }
 
+// DiscoveredConfig exposes verified identity data learned from a printer.
+// The poller persists it conditionally without overwriting manual identity.
+type DiscoveredConfig interface {
+	DiscoveredConfig() (models.PrinterConfig, bool)
+}
+
 type PluginFactory func(config models.PrinterConfig) PrinterPlugin
 
 var (

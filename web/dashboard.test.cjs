@@ -479,3 +479,15 @@ test('hiding a printer stops its running diagnostics',()=>{
  const d=dashboard();d.ctx.toggleDiagnostics(1);d.ctx.printers[0].config.enabled=false;d.ctx.refreshDiagnostics();
  assert.equal(vm.runInContext('printerDiagnostics.has(1)',d.ctx),false);
 });
+
+
+test('small plate previews retry after failure and hide broken-image text',()=>{
+ const app=fs.readFileSync(__dirname+'/app.js','utf8');
+ const preview={src:'',closest:()=>({dataset:{printerId:'3'}})};
+ const ctx={pollCounter:0,document:{querySelectorAll:selector=>selector==='.thumb-beside img'?[preview]:[]}};
+ vm.createContext(ctx);vm.runInContext(app.slice(app.indexOf('function refreshSnapshots()'),app.indexOf('// Webcam mode -')),ctx);
+ ctx.refreshSnapshots();assert.equal(preview.src,'/api/thumbnail/3?t=1');
+ ctx.refreshSnapshots();assert.equal(preview.src,'/api/thumbnail/3?t=2');
+ const template=app.slice(app.indexOf('function renderPrintingStats('),app.indexOf('function renderIdleStats('));
+ assert.match(template,/alt="" onload="this.parentElement.style.display='flex'" onerror="this.parentElement.style.display='none'"/);
+});

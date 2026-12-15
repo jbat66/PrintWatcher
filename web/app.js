@@ -540,6 +540,10 @@ function refreshSnapshots() {
     // already attached to this element, no need to re-set them. Skipped
     // entirely for plate mode - the main img above already retries the
     // thumbnail directly, this fallback element never gets shown there.
+    document.querySelectorAll('.thumb-beside img').forEach(img => {
+        const id = img.closest('[data-printer-id]')?.dataset.printerId;
+        if (id) img.src = `/api/thumbnail/${id}?t=${pollCounter}`;
+    });
     document.querySelectorAll('.webcam-print-thumb').forEach(thumb => {
         const placeholder = thumb.closest('.webcam-placeholder');
         const printerId = thumb.closest('[data-printer-id]')?.dataset.printerId;
@@ -898,7 +902,7 @@ function renderPrintingStats(cfg, status, hasRealCam) {
                 </div>
             </div>
             ${hasRealCam ? `<div class="thumb-beside">
-                <img src="/api/thumbnail/${cfg.id}?t=${pollCounter}" alt="Thumbnail" onerror="this.parentElement.style.display='none'">
+                <img src="/api/thumbnail/${cfg.id}?t=${pollCounter}" alt="" onload="this.parentElement.style.display='flex'" onerror="this.parentElement.style.display='none'">
             </div>` : ''}
         </div>
         <div class="stat-rows">

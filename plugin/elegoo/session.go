@@ -244,6 +244,10 @@ func (p *Plugin) heartbeat(ctx context.Context, s *mqttSession) {
 }
 
 func (p *Plugin) rpc(parent context.Context, method int) (json.RawMessage, error) {
+	return p.rpcParams(parent, method, map[string]any{})
+}
+
+func (p *Plugin) rpcParams(parent context.Context, method int, params map[string]any) (json.RawMessage, error) {
 	ctx, cancel := context.WithTimeout(parent, 12*time.Second)
 	defer cancel()
 	select {
@@ -263,7 +267,7 @@ func (p *Plugin) rpc(parent context.Context, method int) (json.RawMessage, error
 		return nil, err
 	}
 	id := int(time.Now().UnixNano() % 2000000000)
-	data, _ := json.Marshal(map[string]any{"id": id, "method": method, "params": map[string]any{}})
+	data, _ := json.Marshal(map[string]any{"id": id, "method": method, "params": params})
 	if err := waitMQTT(ctx, s.client.Publish(s.requestTopic, 0, false, data)); err != nil {
 		p.dropSession(s)
 		return nil, fmt.Errorf("CC2 command send failed")

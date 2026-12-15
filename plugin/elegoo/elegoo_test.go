@@ -129,9 +129,10 @@ func cc2Broker(conn net.Conn, clientID string, events chan<- string) error {
 				}
 			} else {
 				var req struct {
-					ID     int    `json:"id"`
-					Method int    `json:"method"`
-					Type   string `json:"type"`
+					ID     int            `json:"id"`
+					Method int            `json:"method"`
+					Type   string         `json:"type"`
+					Params map[string]any `json:"params"`
 				}
 				json.Unmarshal(v.Payload, &req)
 				if !registered || v.TopicName != "elegoo/SN123/"+clientID+"/api_request" {
@@ -144,8 +145,11 @@ func cc2Broker(conn net.Conn, clientID string, events chan<- string) error {
 					}
 					continue
 				}
-				if req.Method != 1002 && req.Method != 1021 && req.Method != 1022 && req.Method != 1023 {
+				if req.Method != 1002 && req.Method != 1021 && req.Method != 1022 && req.Method != 1023 && req.Method != 1045 {
 					return fmt.Errorf("wrong command %d", req.Method)
+				}
+				if req.Method == 1045 && (req.Params["file_name"] != "part.gcode" || req.Params["storage_media"] != "local" || req.Params["filename"] != nil) {
+					return fmt.Errorf("invalid thumbnail parameters: %+v", req.Params)
 				}
 				events <- "command"
 				wire := []byte(fmt.Sprintf(`{"id":%d,"result":{"error_code":0,"machine_status":{"status":1}}}`, req.ID))
@@ -179,6 +183,9 @@ func TestMQTTRegistrationAndFullStatusRequest(t *testing.T) {
 		}
 	}
 	if err := p.PausePrint(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.rpcParams(context.Background(), 1045, map[string]any{"file_name": "part.gcode", "storage_media": "local"}); err != nil {
 		t.Fatal(err)
 	}
 	// Wait for a real application heartbeat, then verify polling still works.

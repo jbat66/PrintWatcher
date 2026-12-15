@@ -26,20 +26,24 @@ func init() {
 }
 
 type Plugin struct {
-	config          models.PrinterConfig
-	clientID        string
-	operations      chan struct{}
-	serialMu        sync.RWMutex
-	sessionMu       sync.Mutex
-	session         *mqttSession
-	closed          bool
-	heartbeatEvery  time.Duration
-	resolvedSerial  string
-	verifiedSerial  string
-	discoveryClient *http.Client
+	config           models.PrinterConfig
+	clientID         string
+	operations       chan struct{}
+	serialMu         sync.RWMutex
+	sessionMu        sync.Mutex
+	session          *mqttSession
+	closed           bool
+	heartbeatEvery   time.Duration
+	resolvedSerial   string
+	verifiedSerial   string
+	discoveryClient  *http.Client
+	lastThumbnailURL string
+	thumbnailMu      sync.Mutex
+	thumbnailCache   thumbnailCache
 	// Injectable request transport for offline mapping/control tests.
-	request func(context.Context, int) (json.RawMessage, error)
-	dial    func(context.Context, string, string) (net.Conn, error)
+	request       func(context.Context, int) (json.RawMessage, error)
+	requestParams func(context.Context, int, map[string]any) (json.RawMessage, error)
+	dial          func(context.Context, string, string) (net.Conn, error)
 }
 
 func New(c models.PrinterConfig) *Plugin {
@@ -50,6 +54,7 @@ func New(c models.PrinterConfig) *Plugin {
 	p.discoveryClient = &http.Client{Transport: netguard.Transport(), Timeout: 2 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	p.heartbeatEvery = 10 * time.Second
 	p.request = p.rpc
+	p.requestParams = p.rpcParams
 	p.dial = netguard.Transport().DialContext
 	return p
 }
@@ -84,6 +89,10 @@ func (p *Plugin) GetStatus(ctx context.Context) (*models.PrinterStatus, error) {
 	status, err := decodeStatus(data)
 	if err == nil {
 		p.serialMu.Lock()
+		if status.Job != nil {
+			p.lastThumbnailURL = p.thumbnailURL(data)
+		}
+		status.ThumbnailURL = p.lastThumbnailURL
 		p.verifiedSerial = p.resolvedSerial
 		p.serialMu.Unlock()
 	}
@@ -176,10 +185,17 @@ func (p *Plugin) cameraURL() string {
 	}
 	return "http://" + net.JoinHostPort(u.Hostname(), "8080") + "/"
 }
-func (p *Plugin) GetWebcamURL() string                   { return p.cameraURL() }
-func (p *Plugin) GetSnapshotURL() string                 { return p.cameraURL() }
-func (p *Plugin) GetThumbnailURL(context.Context) string { return "" }
+func (p *Plugin) GetWebcamURL() string   { return p.cameraURL() }
+func (p *Plugin) GetSnapshotURL() string { return p.cameraURL() }
+func (p *Plugin) GetThumbnailURL(context.Context) string {
+	p.serialMu.RLock()
+	defer p.serialMu.RUnlock()
+	return p.lastThumbnailURL
+}
 func (p *Plugin) AuthenticatedDo(c *http.Client, r *http.Request) (*http.Response, error) {
+	if p.isThumbnailRequest(r.URL) {
+		return p.thumbnailResponse(r)
+	}
 	return c.Do(r)
 }
 func (p *Plugin) PausePrint(ctx context.Context) error  { _, err := p.request(ctx, 1021); return err }

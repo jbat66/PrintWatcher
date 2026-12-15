@@ -216,6 +216,7 @@ async function loadFileManagerFiles(printerId) {
                 status = 'Failed';
                 statusClass = 'recent-status-failed';
             }
+            const canDownload = printers.find(p => p.config.id === printerId)?.config.type !== 'elegoo-cc2';
             const btnLabel = f.success_count > 0 ? '&#8634; Reprint' : '<span class="icon-play"></span> Print';
             return `<div class="recent-item">
                 ${thumb}
@@ -225,7 +226,7 @@ async function loadFileManagerFiles(printerId) {
                 </div>
                 <div class="recent-actions">
                     <button class="btn btn-sm btn-reprint" data-printer="${printerId}" data-origin="${esc(f.origin)}" data-path="${esc(f.path)}" onclick="confirmAction(this, () => startReprint(this))" title="Print">${btnLabel}</button>
-                    <a class="btn btn-sm" href="/api/printers/${printerId}/download?origin=${encodeURIComponent(f.origin)}&path=${encodeURIComponent(f.path)}&filename=${encodeURIComponent(f.file_name)}" title="Download">&#8595; Download</a>
+                    ${canDownload ? `<a class="btn btn-sm" href="/api/printers/${printerId}/download?origin=${encodeURIComponent(f.origin)}&path=${encodeURIComponent(f.path)}&filename=${encodeURIComponent(f.file_name)}" title="Download">&#8595; Download</a>` : ''}
                     <button class="btn btn-sm btn-danger" data-printer="${printerId}" data-origin="${esc(f.origin)}" data-path="${esc(f.path)}" onclick="confirmAction(this, () => deleteManagedFile(this))">Delete</button>
                 </div>
             </div>`;
@@ -813,7 +814,7 @@ function renderPrinterCard(printer) {
         controlHTML = `<span class="print-controls" data-field="print-controls"><button class="btn btn-sm btn-primary" onclick="event.stopPropagation();confirmAction(this, () => controlPrint(${cfg.id},'resume'))"><span class="icon-play"></span> Resume</button><button class="btn btn-sm btn-danger" onclick="event.stopPropagation();confirmAction(this, () => controlPrint(${cfg.id},'cancel'))"><span class="icon-stop"></span> Cancel</button></span>`;
     }
 
-    const filesHTML = cfg.type === 'elegoo-cc2' ? '' : `<button class="btn btn-sm btn-files" onclick="event.stopPropagation();openFileManager(${cfg.id})">Files</button>`;
+    const filesHTML = `<button class="btn btn-sm btn-files" onclick="event.stopPropagation();openFileManager(${cfg.id})">Files</button>`;
     const historyHTML = `<button class="btn btn-sm btn-history" onclick="event.stopPropagation();openPrintHistory(${cfg.id})">History</button>`;
 
     return `

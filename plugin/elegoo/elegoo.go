@@ -204,15 +204,11 @@ func (p *Plugin) PausePrint(ctx context.Context) error  { _, err := p.request(ct
 func (p *Plugin) ResumePrint(ctx context.Context) error { _, err := p.request(ctx, 1023); return err }
 func (p *Plugin) CancelPrint(ctx context.Context) error { _, err := p.request(ctx, 1022); return err }
 func unsupported() error {
-	return fmt.Errorf("CC2 file browsing and downloads are not supported in this integration; use ElegooSlicer for file management")
+	return fmt.Errorf("CC2 stock firmware does not expose file downloads; use the original sliced file")
 }
 func (p *Plugin) SetPowerState(context.Context, string, bool) error {
 	return fmt.Errorf("assign a smart plug for CC2 power control")
 }
-func (p *Plugin) GetRecentFiles(context.Context, int) ([]models.RecentFile, error) {
-	return nil, unsupported()
-}
-func (p *Plugin) DeleteFile(context.Context, string, string) error { return unsupported() }
 func (p *Plugin) DownloadFile(context.Context, string, string) ([]byte, error) {
 	return nil, unsupported()
 }

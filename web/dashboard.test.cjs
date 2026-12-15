@@ -518,3 +518,16 @@ test('upload menu groups the CC2 by model and excludes hidden printers',()=>{
  d.ctx.printers=[{config:{id:3,name:'CC2',model:'Centauri Carbon 2',type:'elegoo-cc2'}},{config:{id:4,name:'Hidden',type:'elegoo-cc2',enabled:false}}];
  d.ctx.openUploadModal();assert.equal(select.options.length,1);assert.equal(select.options[0].label,'Centauri Carbon 2');assert.equal(select.options[0].options[0].value,3);
 });
+
+
+test('CC2 Files displays previews, Print and Delete while omitting unsupported Download',async()=>{
+ const d=dashboard(),app=fs.readFileSync(__dirname+'/app.js','utf8');
+ vm.runInContext(app.slice(app.indexOf('let fileManagerReq ='),app.indexOf('// Loads thumbnails only')),d.ctx);
+ d.ctx.fileManagerPrinterId=3;d.ctx.printers=[{config:{id:3,type:'elegoo-cc2'}}];
+ Object.assign(d.ctx,{esc:String,formatDate:String,toolsJoin:String,observeLazyThumbs(){},fileManagerThumbObserver:{}});
+ d.ctx.fetch=async()=>({ok:true,json:async()=>[{file_name:'part.gcode',path:'part.gcode',origin:'local',uploaded_at:1,thumbnail_path:'/__printwatcher_cc2_thumbnail?file_name=part.gcode&storage_media=local'}]});
+ await d.ctx.loadFileManagerFiles(3);let html=d.element('filemanager-list').innerHTML;
+ assert.match(html,/file-thumbnail\/3/);assert.match(html,/startReprint/);assert.match(html,/deleteManagedFile/);assert(!html.includes('title="Download"'));
+ d.ctx.printers[0].config.type='prusalink';await d.ctx.loadFileManagerFiles(3);assert.match(d.element('filemanager-list').innerHTML,/title="Download"/);
+ assert(!app.includes("const filesHTML = cfg.type === 'elegoo-cc2' ? ''"));
+});

@@ -89,6 +89,10 @@ Plugin architecture — new platforms should be straightforward to add.
 - Moonraker print controls and `.gcode` file management, with upload-only or **Print immediately**
 - U1 built-in camera support when exposed by Moonraker — SNAP shows its latest image and LIVE refreshes it once per second; an assigned HTTP or RTSP camera takes precedence
 
+### Preview colors
+
+PrintWatcher displays thumbnails in their original colors. Core One/PrusaLink and U1/Klipper previews come from the printer or the thumbnail embedded by the slicer. If your slicer supports color thumbnails, enable them and reslice/re-upload the file. Grayscale source images stay grayscale; PrintWatcher cannot recover their true colors. This applies to both PLATE and the small preview beside LIVE.
+
 ### Elegoo Centauri Carbon 2
 
 - Local monitoring through the printer’s MQTT broker: printer state, progress, elapsed/remaining time, ETA, layers, hotend/bed temperatures, and chamber temperature when reported.
@@ -99,7 +103,7 @@ Plugin architecture — new platforms should be straightforward to add.
 - Requires outbound access to the printer’s MQTT port **1883** and camera port **8080**. Automatic serial discovery additionally uses the configured HTTP address and, if needed, directed UDP port **52700**; it does not broadcast across the network. No cloud login or firmware replacement is required for the LAN integration.
 - Plate previews are retrieved through the LAN MQTT thumbnail command and displayed in PLATE mode and beside the live camera. Images are cached, with retries when a preview is temporarily unavailable.
 - Dashboard uploads accept `.gcode` files and use authenticated, 1 MiB chunked HTTP transfers into local storage. Upload-only and **Print immediately** are supported; immediate printing verifies the printer is idle and enables automatic bed leveling. Prepare the printer’s filament beforehand; a separate Canvas tray-mapping selector is not included.
-- File browsing, slicer targets, and reprinting are not implemented for this printer type; use ElegooSlicer for file operations. This integration uses the Carbon **2** protocol, not the original Centauri Carbon protocol.
+- The **Files** button lists local G-code files with previews and Print/Reprint and Delete actions. Deletion requires an idle printer and is confirmed by listing the files again. Stock firmware does not expose file downloads, so Download is omitted. Slicer print targets are not yet exposed for this printer type. This integration uses the Carbon **2** protocol, not the original Centauri Carbon protocol.
 - Protocol implementation follows [Elegoo’s CC2 SDK](https://github.com/ELEGOO-3D/elegoo-link/tree/main/src/lan/adapters/elegoo_fdm_cc2). Built-in camera behavior is described in the [CC2 protocol observations](https://github.com/danielcherubini/elegoo-homeassistant/blob/main/docs/CC2_PROTOCOL.md). Physical-printer validation is still needed; firmware differences may affect behavior.
 
 ## Quick start

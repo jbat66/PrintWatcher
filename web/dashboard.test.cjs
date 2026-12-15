@@ -491,3 +491,30 @@ test('small plate previews retry after failure and hide broken-image text',()=>{
  const template=app.slice(app.indexOf('function renderPrintingStats('),app.indexOf('function renderIdleStats('));
  assert.match(template,/alt="" onload="this.parentElement.style.display='flex'" onerror="this.parentElement.style.display='none'"/);
 });
+
+
+test('CC2 upload accepts only gcode and sends the selected printer and print option',async()=>{
+ const d=dashboard(),app=fs.readFileSync(__dirname+'/app.js','utf8');
+ vm.runInContext(app.slice(app.indexOf('function uploadFileError('),app.indexOf('function hideTestResult(')),d.ctx);
+ const cc2={config:{id:3,type:'elegoo-cc2'}};d.ctx.printers=[cc2];
+ assert.equal(d.ctx.uploadFileError(cc2,'plate.GCODE'),'');assert.match(d.ctx.uploadFileError(cc2,'plate.bgcode'),/gcode files only/);
+ d.element('upload-printer').value='3';d.ctx.updateUploadFileTypes();assert.equal(d.element('upload-file').accept,'.gcode');assert.match(d.element('upload-file-hint').textContent,/CC2/);
+ d.element('upload-result').style={};d.element('upload-file').files=[{name:'plate.bgcode'}];d.element('upload-print-now').checked=true;
+ await d.ctx.submitUpload({preventDefault(){}});assert.equal(d.fetched.length,0);
+ d.element('upload-file').files=[{name:'plate + 1.gcode'}];d.ctx.closeModal=()=>{};d.ctx.refreshFileManagerIfShowing=()=>{};
+ for(const printNow of [false,true]){
+  d.element('upload-print-now').checked=printNow;
+  d.ctx.fetch=async(url,request)=>{assert.equal(url,`/api/printers/3/upload?filename=plate%20%2B%201.gcode&print_now=${printNow}`);assert.equal(request.body.name,'plate + 1.gcode');return {ok:true,json:async()=>({success:true})};};
+  await d.ctx.submitUpload({preventDefault(){}});
+ }
+});
+
+test('upload menu groups the CC2 by model and excludes hidden printers',()=>{
+ const d=dashboard(),app=fs.readFileSync(__dirname+'/app.js','utf8');
+ vm.runInContext(app.slice(app.indexOf('function openUploadModal()'),app.indexOf('function hideTestResult(')),d.ctx);
+ const make=()=>({options:[],appendChild(child){this.options.push(child);}});
+ d.ctx.document.createElement=make;const select=d.element('upload-printer');select.options=[];select.appendChild=child=>select.options.push(child);
+ d.element('upload-result').style={};d.element('upload-modal').classList={add(){}};
+ d.ctx.printers=[{config:{id:3,name:'CC2',model:'Centauri Carbon 2',type:'elegoo-cc2'}},{config:{id:4,name:'Hidden',type:'elegoo-cc2',enabled:false}}];
+ d.ctx.openUploadModal();assert.equal(select.options.length,1);assert.equal(select.options[0].label,'Centauri Carbon 2');assert.equal(select.options[0].options[0].value,3);
+});

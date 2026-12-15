@@ -23,7 +23,12 @@ func PrinterUploadStorage(printerType, filename string) (string, error) {
 			return "", fmt.Errorf("U1/Klipper printers accept .gcode files only")
 		}
 		return "gcodes", nil
+	case "elegoo-cc2":
+		if ext != ".gcode" {
+			return "", fmt.Errorf("CC2 printers accept .gcode files only")
+		}
+		return "local", nil
 	default:
-		return "", fmt.Errorf("select a PrusaLink or Klipper printer")
+		return "", fmt.Errorf("select a PrusaLink, Klipper, or CC2 printer")
 	}
 }

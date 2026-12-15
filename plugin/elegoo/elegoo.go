@@ -37,6 +37,7 @@ type Plugin struct {
 	resolvedSerial   string
 	verifiedSerial   string
 	discoveryClient  *http.Client
+	uploadClient     *http.Client
 	lastThumbnailURL string
 	thumbnailMu      sync.Mutex
 	thumbnailCache   thumbnailCache
@@ -52,6 +53,7 @@ func New(c models.PrinterConfig) *Plugin {
 	rand.Read(seed)
 	p := &Plugin{config: c, clientID: "0cli" + hex.EncodeToString(seed)[:6], operations: make(chan struct{}, 1)}
 	p.discoveryClient = &http.Client{Transport: netguard.Transport(), Timeout: 2 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	p.uploadClient = &http.Client{Transport: netguard.Transport(), Timeout: 180 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	p.heartbeatEvery = 10 * time.Second
 	p.request = p.rpc
 	p.requestParams = p.rpcParams
@@ -202,7 +204,7 @@ func (p *Plugin) PausePrint(ctx context.Context) error  { _, err := p.request(ct
 func (p *Plugin) ResumePrint(ctx context.Context) error { _, err := p.request(ctx, 1023); return err }
 func (p *Plugin) CancelPrint(ctx context.Context) error { _, err := p.request(ctx, 1022); return err }
 func unsupported() error {
-	return fmt.Errorf("CC2 file transfers are not supported in this integration; use ElegooSlicer for files")
+	return fmt.Errorf("CC2 file browsing and downloads are not supported in this integration; use ElegooSlicer for file management")
 }
 func (p *Plugin) SetPowerState(context.Context, string, bool) error {
 	return fmt.Errorf("assign a smart plug for CC2 power control")
@@ -210,11 +212,7 @@ func (p *Plugin) SetPowerState(context.Context, string, bool) error {
 func (p *Plugin) GetRecentFiles(context.Context, int) ([]models.RecentFile, error) {
 	return nil, unsupported()
 }
-func (p *Plugin) UploadFile(context.Context, string, string, []byte, bool) (string, int64, error) {
-	return "", 0, unsupported()
-}
 func (p *Plugin) DeleteFile(context.Context, string, string) error { return unsupported() }
 func (p *Plugin) DownloadFile(context.Context, string, string) ([]byte, error) {
 	return nil, unsupported()
 }
-func (p *Plugin) StartPrint(context.Context, string, string) error { return unsupported() }

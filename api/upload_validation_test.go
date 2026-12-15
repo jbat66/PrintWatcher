@@ -12,6 +12,7 @@ import (
 func TestPrinterUploadStorageAndExtensions(t *testing.T) {
 	for _, tc := range []struct{ kind, name, storage string }{
 		{"prusalink", "part.gcode", "usb"}, {"prusalink", "part.BGCODE", "usb"},
+		{"elegoo-cc2", "part.GCODE", "local"}, {"elegoo-cc2", "part.bgcode", ""},
 		{"snapmaker-u1", "part.GCODE", "gcodes"}, {"snapmaker-u1", "part.bgcode", ""},
 		{"prusalink", "part.txt", ""}, {"octoprint", "part.gcode", ""},
 		{"snapmaker-u1", "../part.gcode", ""}, {"prusalink", `folder\part.gcode`, ""},

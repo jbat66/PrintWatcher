@@ -1870,7 +1870,7 @@ function openUploadModal() {
     const groups = Object.create(null);
     const ungrouped = [];
     for (const p of printers) {
-        if (p.config.enabled === false || !['prusalink', 'snapmaker-u1'].includes(p.config.type)) continue;
+        if (p.config.enabled === false || !['prusalink', 'snapmaker-u1', 'elegoo-cc2'].includes(p.config.type)) continue;
         if (p.config.model) {
             (groups[p.config.model] = groups[p.config.model] || []).push(p);
         } else {
@@ -1899,7 +1899,7 @@ function openUploadModal() {
     if (!select.options.length) {
         const opt = document.createElement('option');
         opt.value = '';
-        opt.textContent = 'No PrusaLink or Klipper printers configured';
+        opt.textContent = 'No PrusaLink, Klipper, or CC2 printers configured';
         select.appendChild(opt);
     }
 
@@ -1915,8 +1915,9 @@ function openUploadModal() {
 }
 
 function uploadFileError(printer, filename) {
-    if (!printer || !['prusalink', 'snapmaker-u1'].includes(printer.config.type)) return 'Select a PrusaLink or Klipper printer.';
+    if (!printer || !['prusalink', 'snapmaker-u1', 'elegoo-cc2'].includes(printer.config.type)) return 'Select a PrusaLink, Klipper, or CC2 printer.';
     const extension = filename.slice(filename.lastIndexOf('.')).toLowerCase();
+    if (printer.config.type === 'elegoo-cc2') return extension === '.gcode' ? '' : 'CC2 printers accept .gcode files only.';
     if (printer.config.type === 'snapmaker-u1') return extension === '.gcode' ? '' : 'U1/Klipper printers accept .gcode files only.';
     return ['.gcode', '.bgcode'].includes(extension) ? '' : 'PrusaLink printers accept .gcode or .bgcode files.';
 }
@@ -1925,8 +1926,9 @@ function updateUploadFileTypes() {
     const id = Number(document.getElementById('upload-printer').value);
     const printer = printers.find(p => p.config.id === id);
     const klipper = printer?.config.type === 'snapmaker-u1';
-    document.getElementById('upload-file').accept = klipper ? '.gcode' : '.gcode,.bgcode';
-    document.getElementById('upload-file-hint').textContent = klipper ? 'U1/Klipper: .gcode files only.' : 'PrusaLink: .gcode or .bgcode files.';
+    const cc2 = printer?.config.type === 'elegoo-cc2';
+    document.getElementById('upload-file').accept = (klipper || cc2) ? '.gcode' : '.gcode,.bgcode';
+    document.getElementById('upload-file-hint').textContent = cc2 ? 'CC2: .gcode files only; uploaded to local storage. Prepare filament on the printer before starting; automatic bed leveling is enabled.' : klipper ? 'U1/Klipper: .gcode files only.' : 'PrusaLink: .gcode or .bgcode files.';
 }
 
 async function submitUpload(e) {

@@ -253,13 +253,16 @@
                 </div>
                 <fieldset class="form-group">
                     <legend>Prusa Connect camera restart (optional for Prusa cameras)</legend>
-                    <p class="form-hint">Used only when you request a Buddy camera restart. Leave empty for other cameras. Access tokens expire and may need replacing. Restart requires both tokens; your PrusaLink printer API key is separate.</p>
+                    <p class="form-hint">Used only when you request a Buddy camera restart. Leave empty for other cameras. Save the camera token plus an account access or refresh token. A refresh token renews expired access automatically; your PrusaLink printer API key is separate.</p>
                     <label for="camera-prusa-token">Prusa Connect camera token</label>
                     <input type="password" id="camera-prusa-token" autocomplete="off" maxlength="512" placeholder="Optional camera token">
-                    <label for="camera-prusa-access">Prusa Connect account access token</label>
+                    <label for="camera-prusa-access">Prusa Connect account access token (optional with a refresh token)</label>
                     <input type="password" id="camera-prusa-access" autocomplete="off" maxlength="16384" placeholder="Optional account access token">
-                    <p class="form-hint">Use the camera token from Prusa Connect’s Camera Details. The account access token is the auth.access_token value in your signed-in browser’s Developer Tools → Storage → Local Storage for connect.prusa3d.com. Never share these tokens.</p>
-                    <label style="display:flex;align-items:center;gap:0.5rem;font-weight:normal"><input type="checkbox" id="camera-prusa-clear" style="width:auto">Remove saved Prusa Connect credentials</label>
+                    <label for="camera-prusa-refresh">Prusa Connect refresh token (optional, enables automatic renewal)</label>
+                    <input type="password" id="camera-prusa-refresh" autocomplete="off" maxlength="16384" placeholder="Optional refresh token">
+                    <p class="form-hint">One-time setup: sign in to Prusa Connect in a separate private browser window. Copy auth.refresh_token from Developer Tools → Storage → Local Storage for connect.prusa3d.com, save it here, then close that private window without signing out. Keep your normal browser session separate so it cannot consume the same rotating refresh token. PrintWatcher saves each renewed token automatically.</p>
+                    <p class="form-hint">Use the camera token from Prusa Connect’s Camera Details. For access-only operation, use auth.access_token from the same storage location; it needs manual replacement when it expires. Never share these tokens.</p>
+                    <label style="display:flex;align-items:center;gap:0.5rem;font-weight:normal"><input type="checkbox" id="camera-prusa-clear" style="width:auto">Remove all saved Prusa Connect credentials</label>
                 </fieldset>
                 <div class="form-group" id="camera-orientation-group" style="display:none">
                     <label>Camera settings</label>

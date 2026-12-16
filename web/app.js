@@ -1530,9 +1530,9 @@ function populateCameraPrinterOptions(selectedId) {
         .join('');
 }
 
-function resetPrusaCameraFields(saved) {
-    for (const id of ['camera-prusa-token','camera-prusa-access']) {
-        const field=document.getElementById(id);field.value='';field.placeholder=saved?'Saved; leave blank to keep':'Optional token';
+function resetPrusaCameraFields(saved,refreshSaved=false,accessSaved=saved) {
+    for (const [id,stored] of [['camera-prusa-token',saved],['camera-prusa-access',accessSaved],['camera-prusa-refresh',refreshSaved]]) {
+        const field=document.getElementById(id);field.value='';field.placeholder=stored?'Saved; leave blank to keep':'Optional token';
     }
     document.getElementById('camera-prusa-clear').checked=false;
 }
@@ -1555,7 +1555,7 @@ function openEditCameraModal(id) {
     document.getElementById('camera-id').value = cam.id;
     document.getElementById('camera-url').value = cam.url;
     document.getElementById('camera-name').value = cam.name;
-    resetPrusaCameraFields(cam.has_prusa_connect);
+    resetPrusaCameraFields(cam.has_prusa_connect,cam.has_prusa_refresh,cam.has_prusa_access);
     populateCameraPrinterOptions(cam.printer_id);
     const isRTSP = /^rtsp:/i.test(cam.url);
     document.getElementById('camera-orientation-group').style.display = isRTSP ? 'none' : 'block';
@@ -1584,6 +1584,7 @@ async function saveCamera(e) {
         name: document.getElementById('camera-name').value,
         prusa_camera_token: document.getElementById('camera-prusa-token').value,
         prusa_connect_access_token: document.getElementById('camera-prusa-access').value,
+        prusa_refresh_token: document.getElementById('camera-prusa-refresh').value,
         clear_prusa_connect: document.getElementById('camera-prusa-clear').checked,
         printer_id: printerIdStr ? parseInt(printerIdStr) : null,
     };

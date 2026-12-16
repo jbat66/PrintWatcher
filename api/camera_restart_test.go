@@ -104,7 +104,7 @@ func TestCameraRestartRequiresAllThreeConditions(t *testing.T) {
 
 func TestOptionalPrusaCredentialsStayPrivateAndCanBeKeptOrCleared(t *testing.T) {
 	h, d := newTestHandler(t)
-	w := do(h.handleCameras, "POST", "/api/cameras", `{"url":"rtsp://10.0.0.51/live","name":"Buddy","prusa_camera_token":"camera-secret","prusa_connect_access_token":"account-secret"}`)
+	w := do(h.handleCameras, "POST", "/api/cameras", `{"url":"rtsp://10.0.0.51/live","name":"Buddy","prusa_camera_token":"camera-secret","prusa_connect_access_token":"account-secret","prusa_refresh_token":"refresh-secret"}`)
 	if w.Code != 200 {
 		t.Fatalf("create: %d %s", w.Code, w.Body.String())
 	}
@@ -113,7 +113,7 @@ func TestOptionalPrusaCredentialsStayPrivateAndCanBeKeptOrCleared(t *testing.T) 
 	}
 	json.Unmarshal(w.Body.Bytes(), &result)
 	w = do(h.handleCameras, "GET", "/api/cameras", "")
-	if strings.Contains(w.Body.String(), "camera-secret") || strings.Contains(w.Body.String(), "account-secret") || !strings.Contains(w.Body.String(), `"has_prusa_connect":true`) {
+	if strings.Contains(w.Body.String(), "camera-secret") || strings.Contains(w.Body.String(), "account-secret") || strings.Contains(w.Body.String(), "refresh-secret") || !strings.Contains(w.Body.String(), `"has_prusa_connect":true`) {
 		t.Fatalf("credential exposure/flag: %s", w.Body.String())
 	}
 	path := fmt.Sprintf("/api/cameras/%d", result.ID)
@@ -122,12 +122,12 @@ func TestOptionalPrusaCredentialsStayPrivateAndCanBeKeptOrCleared(t *testing.T) 
 		t.Fatalf("update: %d %s", w.Code, w.Body.String())
 	}
 	cam, _ := d.GetCamera(result.ID)
-	if cam.PrusaCameraToken != "camera-secret" || cam.PrusaConnectAccessToken != "account-secret" {
+	if cam.PrusaCameraToken != "camera-secret" || cam.PrusaConnectAccessToken != "account-secret" || cam.PrusaRefreshToken != "refresh-secret" {
 		t.Fatal("blank fields erased saved credentials")
 	}
 	w = do(h.handleCameraByID, "PUT", path, `{"url":"rtsp://10.0.0.51/live","name":"Renamed","clear_prusa_connect":true}`)
 	cam, _ = d.GetCamera(result.ID)
-	if w.Code != 204 || cam.HasPrusaConnect || cam.PrusaCameraToken != "" || cam.PrusaConnectAccessToken != "" {
+	if w.Code != 204 || cam.HasPrusaConnect || cam.PrusaCameraToken != "" || cam.PrusaConnectAccessToken != "" || cam.PrusaRefreshToken != "" || cam.HasPrusaRefresh {
 		t.Fatal("clear credentials failed")
 	}
 	w = do(h.handleCameras, "POST", "/api/cameras", `{"url":"rtsp://10.0.0.52/live","prusa_camera_token":"partial"}`)

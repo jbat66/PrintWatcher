@@ -79,8 +79,9 @@ type SmartPlug struct {
 // of printers and optionally assigned to any one of them. When assigned, it
 // overrides whatever webcam a printer's own plugin would otherwise discover.
 type PrusaCameraCredentials struct {
-	CameraToken string
-	AccessToken string
+	CameraToken  string
+	AccessToken  string
+	RefreshToken string
 }
 
 type Camera struct {
@@ -91,6 +92,9 @@ type Camera struct {
 	Name                    string `json:"name"`
 	PrusaCameraToken        string `json:"-"`
 	PrusaConnectAccessToken string `json:"-"`
+	PrusaRefreshToken       string `json:"-"`
+	HasPrusaRefresh         bool   `json:"has_prusa_refresh"`
+	HasPrusaAccess          bool   `json:"has_prusa_access"`
 	HasPrusaConnect         bool   `json:"has_prusa_connect"`
 }
 

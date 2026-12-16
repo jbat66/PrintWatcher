@@ -29,6 +29,7 @@ func cameraCredentials(req cameraRequest, existing *models.Camera) (models.Prusa
 	if existing != nil {
 		result.CameraToken = existing.PrusaCameraToken
 		result.AccessToken = existing.PrusaConnectAccessToken
+		result.RefreshToken = existing.PrusaRefreshToken
 	}
 	if value := strings.TrimSpace(req.PrusaCameraToken); value != "" {
 		result.CameraToken = value
@@ -36,10 +37,13 @@ func cameraCredentials(req cameraRequest, existing *models.Camera) (models.Prusa
 	if value := strings.TrimSpace(req.PrusaConnectAccessToken); value != "" {
 		result.AccessToken = strings.TrimSpace(strings.TrimPrefix(value, "Bearer "))
 	}
-	if (result.CameraToken == "") != (result.AccessToken == "") {
-		return result, fmt.Errorf("provide both optional Prusa Connect tokens, or leave both empty")
+	if value := strings.TrimSpace(req.PrusaRefreshToken); value != "" {
+		result.RefreshToken = value
 	}
-	if len(result.CameraToken) > 512 || len(result.AccessToken) > 16384 || strings.ContainsAny(result.CameraToken+result.AccessToken, "\r\n\x00") {
+	if (result.CameraToken == "") != (result.AccessToken == "" && result.RefreshToken == "") {
+		return result, fmt.Errorf("provide a camera token and an access or refresh token, or leave all empty")
+	}
+	if len(result.CameraToken) > 512 || len(result.AccessToken) > 16384 || len(result.RefreshToken) > 16384 || strings.ContainsAny(result.CameraToken+result.AccessToken+result.RefreshToken, "\r\n\x00") {
 		return result, fmt.Errorf("invalid optional Prusa Connect credentials")
 	}
 	return result, nil
@@ -198,7 +202,7 @@ func (h *Handler) restartCamera(w http.ResponseWriter, r *http.Request, id int64
 		jsonError(w, "camera recovered or a restart is already in progress", http.StatusConflict)
 		return
 	}
-	err = h.cameraRestart(r.Context(), cam.PrusaCameraToken, cam.PrusaConnectAccessToken)
+	err = h.restartPrusaWithRefresh(r.Context(), cam)
 	h.cameraHealthMu.Lock()
 	if record := h.cameraHealth[cam.ID]; record != nil {
 		record.restarting = false

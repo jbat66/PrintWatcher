@@ -607,3 +607,21 @@ test('test camera restart sends the explicit override while the camera is health
  d.ctx.fetch=async(url,options)=>{if(options.method==='POST'){assert.equal(url,'/api/printers/1/camera-restart?test=true');overrideSent=true;}return {ok:true,json:async()=>({eligible:false})};};
  await d.ctx.refreshCameraRestartButtons();await d.ctx.restartBuddyCamera(1,{disabled:false},true);assert(overrideSent);
 });
+
+
+test('saved refresh credentials open blank without implying an access token is saved',()=>{
+ const d=dashboard(),app=fs.readFileSync(__dirname+'/app.js','utf8');
+ vm.runInContext(app.slice(app.indexOf('function resetPrusaCameraFields('),app.indexOf('function openAddCameraModal(')),d.ctx);
+ d.element('camera-prusa-refresh').value='old-secret';
+ d.ctx.resetPrusaCameraFields(true,true,false);
+ assert.equal(d.element('camera-prusa-refresh').value,'');assert.match(d.element('camera-prusa-refresh').placeholder,/Saved/);assert.equal(d.element('camera-prusa-access').placeholder,'Optional token');
+});
+
+test('camera settings send the optional refresh token and preserve clear-all behavior',async()=>{
+ const d=dashboard(),app=fs.readFileSync(__dirname+'/app.js','utf8');
+ vm.runInContext(app.slice(app.indexOf('async function saveCamera('),app.indexOf('async function saveCameraOrientation(')),d.ctx);
+ for(const [id,value] of Object.entries({'camera-id':'1','camera-printer':'','camera-url':'rtsp://10.0.0.51/live','camera-name':'Buddy','camera-prusa-token':'','camera-prusa-access':'','camera-prusa-refresh':'new-refresh'}))d.element(id).value=value;
+ d.element('camera-prusa-clear').checked=false;d.ctx.checkOk=async()=>true;d.ctx.closeModal=()=>{};d.ctx.loadCameras=async()=>{};d.ctx.openSettings=()=>{};
+ d.ctx.fetch=async(url,request)=>{const body=JSON.parse(request.body);assert.equal(url,'/api/cameras/1');assert.equal(body.prusa_refresh_token,'new-refresh');assert.equal(body.prusa_connect_access_token,'');assert.equal(body.clear_prusa_connect,false);return {ok:true};};
+ await d.ctx.saveCamera({preventDefault(){}});
+});

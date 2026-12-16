@@ -5,12 +5,15 @@ import (
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
 
 	"github.com/gorilla/websocket"
 )
+
+var ErrPrusaCameraAuthorization = errors.New("Prusa camera authorization failed")
 
 // The current Prusa Connect camera UI uses Socket.IO binary protobuf events.
 // This deliberately targets only CameraTrigger.start_device_reboot (field 9),
@@ -29,7 +32,7 @@ func restartPrusaCamera(parent context.Context, cameraToken, accessToken, endpoi
 			Expires int64 `json:"exp"`
 		}
 		if json.Unmarshal(payload, &claims) == nil && claims.Expires > 0 && time.Now().Unix() >= claims.Expires {
-			return fmt.Errorf("Prusa Connect access token expired; replace it in Edit camera")
+			return fmt.Errorf("%w: Prusa Connect access token expired; configure automatic renewal or replace it in Edit camera", ErrPrusaCameraAuthorization)
 		}
 	}
 	ctx, cancel := context.WithTimeout(parent, 15*time.Second)
@@ -109,7 +112,7 @@ func restartPrusaCamera(parent context.Context, cameraToken, accessToken, endpoi
 			return err
 		}
 		if strings.HasPrefix(message, "44") || strings.HasPrefix(message, `42["error"`) {
-			return fmt.Errorf("Prusa camera authentication failed; update the access token and check camera permissions")
+			return fmt.Errorf("%w: update the access token and check camera permissions", ErrPrusaCameraAuthorization)
 		}
 		if strings.HasPrefix(message, "431[") {
 			var codes []int
@@ -120,7 +123,7 @@ func restartPrusaCamera(parent context.Context, cameraToken, accessToken, endpoi
 				return fmt.Errorf("Prusa Connect reports this camera offline; restart cannot be delivered")
 			}
 			if codes[0] != 0 {
-				return fmt.Errorf("Prusa camera authentication rejected; update the access token and check camera permissions")
+				return fmt.Errorf("%w: update the access token and check camera permissions", ErrPrusaCameraAuthorization)
 			}
 			break
 		}

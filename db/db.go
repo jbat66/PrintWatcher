@@ -169,7 +169,7 @@ func (db *DB) migrate() error {
 		return err
 	}
 
-	for _, column := range []string{"prusa_camera_token", "prusa_connect_access_token"} {
+	for _, column := range []string{"prusa_camera_token", "prusa_connect_access_token", "prusa_refresh_token"} {
 		if err := db.addColumn("cameras", column, "TEXT NOT NULL DEFAULT ''"); err != nil {
 			return err
 		}
@@ -491,7 +491,7 @@ func (db *DB) DeleteSmartPlug(id int64) error {
 // Cameras — HTTP or RTSP devices, managed independently of printers, optionally assigned to one.
 
 const cameraSelect = `
-	SELECT c.id, c.printer_id, c.url, c.name, COALESCE(p.name, ''), c.prusa_camera_token, c.prusa_connect_access_token
+	SELECT c.id, c.printer_id, c.url, c.name, COALESCE(p.name, ''), c.prusa_camera_token, c.prusa_connect_access_token, c.prusa_refresh_token
 	FROM cameras c LEFT JOIN printers p ON p.id = c.printer_id
 `
 
@@ -541,13 +541,15 @@ func scanCameras(rows *sql.Rows) ([]models.Camera, error) {
 	for rows.Next() {
 		var c models.Camera
 		var printerID sql.NullInt64
-		if err := rows.Scan(&c.ID, &printerID, &c.URL, &c.Name, &c.PrinterName, &c.PrusaCameraToken, &c.PrusaConnectAccessToken); err != nil {
+		if err := rows.Scan(&c.ID, &printerID, &c.URL, &c.Name, &c.PrinterName, &c.PrusaCameraToken, &c.PrusaConnectAccessToken, &c.PrusaRefreshToken); err != nil {
 			return nil, err
 		}
 		if printerID.Valid {
 			c.PrinterID = &printerID.Int64
 		}
-		c.HasPrusaConnect = c.PrusaCameraToken != "" && c.PrusaConnectAccessToken != ""
+		c.HasPrusaRefresh = c.PrusaRefreshToken != ""
+		c.HasPrusaAccess = c.PrusaConnectAccessToken != ""
+		c.HasPrusaConnect = c.PrusaCameraToken != "" && (c.HasPrusaAccess || c.HasPrusaRefresh)
 		cams = append(cams, c)
 	}
 	return cams, rows.Err()
@@ -568,8 +570,8 @@ func (db *DB) CreateCamera(url, name string, printerID *int64, credentials ...mo
 	if len(credentials) > 0 {
 		creds = credentials[0]
 	}
-	result, err := db.conn.Exec(`INSERT INTO cameras (printer_id, url, name, prusa_camera_token, prusa_connect_access_token) VALUES (?, ?, ?, ?, ?)`,
-		printerID, url, name, creds.CameraToken, creds.AccessToken)
+	result, err := db.conn.Exec(`INSERT INTO cameras (printer_id, url, name, prusa_camera_token, prusa_connect_access_token, prusa_refresh_token) VALUES (?, ?, ?, ?, ?, ?)`,
+		printerID, url, name, creds.CameraToken, creds.AccessToken, creds.RefreshToken)
 	if err != nil {
 		return 0, err
 	}
@@ -588,7 +590,7 @@ func (db *DB) CreateCamera(url, name string, printerID *int64, credentials ...mo
 func (db *DB) UpdateCamera(id int64, url, name string, printerID *int64, credentials ...models.PrusaCameraCredentials) error {
 	if len(credentials) > 0 {
 		creds := credentials[0]
-		if err := affected(db.conn.Exec(`UPDATE cameras SET url=?, name=?, printer_id=?, prusa_camera_token=?, prusa_connect_access_token=? WHERE id=?`, url, name, printerID, creds.CameraToken, creds.AccessToken, id)); err != nil {
+		if err := affected(db.conn.Exec(`UPDATE cameras SET url=?, name=?, printer_id=?, prusa_camera_token=?, prusa_connect_access_token=?, prusa_refresh_token=? WHERE id=?`, url, name, printerID, creds.CameraToken, creds.AccessToken, creds.RefreshToken, id)); err != nil {
 			return err
 		}
 	} else {
@@ -1293,4 +1295,17 @@ func (db *DB) SetIngestJobFailed(id int64, errMsg string) error {
 func (db *DB) DeleteIngestJob(id int64) error {
 	_, err := db.conn.Exec(`DELETE FROM ingest_jobs WHERE id = ?`, id)
 	return err
+}
+
+// SavePrusaTokenRefresh atomically rotates a shared OAuth grant across cameras.
+// Comparing the old refresh token protects credentials changed during renewal.
+func (db *DB) SavePrusaTokenRefresh(oldRefresh, access, refresh string) (int64, error) {
+	if oldRefresh == "" || access == "" || refresh == "" {
+		return 0, fmt.Errorf("Prusa token rotation requires nonempty credentials")
+	}
+	result, err := db.conn.Exec(`UPDATE cameras SET prusa_connect_access_token=?, prusa_refresh_token=? WHERE prusa_refresh_token=?`, access, refresh, oldRefresh)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }

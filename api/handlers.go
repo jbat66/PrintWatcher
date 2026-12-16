@@ -51,6 +51,8 @@ type Handler struct {
 	cameraRestart          func(context.Context, string, string) error
 	setupMu                sync.Mutex
 	allowTestCameraRestart bool
+	prusaRefreshMu         sync.Mutex
+	prusaRefresh           func(context.Context, string) (camera.PrusaOAuthTokens, error)
 }
 
 func New(ctx context.Context, database *db.DB, p *poller.Poller) *Handler {
@@ -61,7 +63,7 @@ func New(ctx context.Context, database *db.DB, p *poller.Poller) *Handler {
 		proxy:        &http.Client{Timeout: 30 * time.Second, Transport: netguard.Transport()},
 		errLogLast:   make(map[string]time.Time),
 		loginFails:   make(map[string][]time.Time),
-		cameraHealth: make(map[int64]*cameraHealthRecord), cameraNow: time.Now, cameraPing: pingDiagnostic, cameraRestart: camera.RestartPrusaCamera, allowTestCameraRestart: TestCameraRestartEnabled(),
+		cameraHealth: make(map[int64]*cameraHealthRecord), cameraNow: time.Now, cameraPing: pingDiagnostic, cameraRestart: camera.RestartPrusaCamera, allowTestCameraRestart: TestCameraRestartEnabled(), prusaRefresh: camera.RefreshPrusaAccessToken,
 	}
 }
 
@@ -1041,6 +1043,7 @@ type cameraRequest struct {
 	PrusaCameraToken        string `json:"prusa_camera_token"`
 	PrusaConnectAccessToken string `json:"prusa_connect_access_token"`
 	ClearPrusaConnect       bool   `json:"clear_prusa_connect"`
+	PrusaRefreshToken       string `json:"prusa_refresh_token"`
 }
 
 func (h *Handler) handleCameraByID(w http.ResponseWriter, r *http.Request) {
@@ -1438,6 +1441,7 @@ type configExportCamera struct {
 	Name                    string `yaml:"name,omitempty"`
 	PrusaCameraToken        string `yaml:"prusa_camera_token,omitempty"`
 	PrusaConnectAccessToken string `yaml:"prusa_connect_access_token,omitempty"`
+	PrusaRefreshToken       string `yaml:"prusa_refresh_token,omitempty"`
 }
 
 // configExportIngestTarget is a slicer print-host target - see
@@ -1537,7 +1541,7 @@ func (h *Handler) handleConfigExport(w http.ResponseWriter, r *http.Request) {
 			export.Cameras[i] = configExportCamera{
 				PrinterIndex:     printerIndexPtr(c.PrinterID, printerIndex),
 				URL:              c.URL,
-				PrusaCameraToken: c.PrusaCameraToken, PrusaConnectAccessToken: c.PrusaConnectAccessToken,
+				PrusaCameraToken: c.PrusaCameraToken, PrusaConnectAccessToken: c.PrusaConnectAccessToken, PrusaRefreshToken: c.PrusaRefreshToken,
 				Name: c.Name,
 			}
 		}
@@ -1722,7 +1726,7 @@ func (h *Handler) handleConfigImport(w http.ResponseWriter, r *http.Request) {
 			skipped = append(skipped, fmt.Sprintf("camera %q: %v", c.Name, err))
 			continue
 		}
-		if _, err := h.db.CreateCamera(c.URL, c.Name, resolvePrinterID(c.PrinterIndex), models.PrusaCameraCredentials{CameraToken: c.PrusaCameraToken, AccessToken: c.PrusaConnectAccessToken}); err != nil {
+		if _, err := h.db.CreateCamera(c.URL, c.Name, resolvePrinterID(c.PrinterIndex), models.PrusaCameraCredentials{CameraToken: c.PrusaCameraToken, AccessToken: c.PrusaConnectAccessToken, RefreshToken: c.PrusaRefreshToken}); err != nil {
 			skipped = append(skipped, fmt.Sprintf("camera %q: %v", c.Name, err))
 		} else {
 			camerasAdded++

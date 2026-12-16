@@ -47,7 +47,7 @@ Plugin architecture — new platforms should be straightforward to add.
 ### Core (all platforms)
 
 - Real-time dashboard updates via SSE, no manual refresh
-- Hide unused printers from the dashboard and stop polling without deleting their configuration; restore them from Settings.
+- Hide unused printers using the card’s **Hide** button (between History and Zoom) or printer settings. This stops polling without deleting their configuration; restore them from Settings.
 - Per-printer Diagnostics toggle — continuous ten-ping batches show whole-millisecond average and low–high latency, with packet loss reported separately.
 - Prominent remaining-time display — cyan background, black countdown, and dark charcoal label in normal and zoomed printer cards.
 - Automatic live-camera recovery — reconnects after 15 seconds without a complete frame, with retries backing off from 2 to 30 seconds.

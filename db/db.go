@@ -390,6 +390,11 @@ func affected(res sql.Result, err error) error {
 	return nil
 }
 
+// HidePrinter preserves configuration while disabling dashboard visibility and polling.
+func (db *DB) HidePrinter(id int64) error {
+	return affected(db.conn.Exec(`UPDATE printers SET enabled=0, updated_at=CURRENT_TIMESTAMP WHERE id=?`, id))
+}
+
 func (db *DB) SetMaintenance(id int64, maintenance bool) error {
 	return affected(db.conn.Exec(`UPDATE printers SET maintenance=? WHERE id=?`, maintenance, id))
 }

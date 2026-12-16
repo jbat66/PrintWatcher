@@ -320,6 +320,8 @@ func (h *Handler) handlePrinterByID(w http.ResponseWriter, r *http.Request) {
 			h.uploadFile(w, r, id)
 		case "control":
 			h.controlPrint(w, r, id)
+		case "hide":
+			h.hidePrinter(w, r, id)
 		case "maintenance":
 			h.handleMaintenance(w, r, id)
 		case "diagnostics":
@@ -424,6 +426,20 @@ func (h *Handler) updatePrinter(w http.ResponseWriter, r *http.Request, id int64
 	}
 	h.poller.BroadcastRefresh()
 	jsonResponse(w, p)
+}
+
+func (h *Handler) hidePrinter(w http.ResponseWriter, r *http.Request, id int64) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if err := h.db.HidePrinter(id); err != nil {
+		dbFail(w, err, "failed to hide printer")
+		return
+	}
+	h.poller.RemovePrinter(id)
+	h.poller.BroadcastRefresh()
+	jsonResponse(w, map[string]any{"success": true})
 }
 
 func (h *Handler) deletePrinter(w http.ResponseWriter, r *http.Request, id int64) {

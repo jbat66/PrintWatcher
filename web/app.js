@@ -729,6 +729,23 @@ function updateDashboard() {
     renderBrowserAlerts();
 }
 
+function printerHideButton(id) {
+    return `<button class="btn btn-sm btn-hide" title="Hide printer and stop polling; restore it in Settings" onclick="event.stopPropagation();hidePrinter(${id},this)">Hide</button>`;
+}
+
+async function hidePrinter(id, button) {
+    button.disabled = true;
+    try {
+        const response = await fetch(`/api/printers/${id}/hide`, {method: 'POST'});
+        if (!await checkOk(response, 'Failed to hide printer.')) return;
+        const printer = printers.find(p => p.config.id === id);
+        if (printer) printer.config.enabled = false;
+        updateDashboard();
+        await fetchPrinters();
+    } catch (e) { netFail('Failed to hide printer.'); }
+    finally { button.disabled = false; }
+}
+
 function renderMaintenanceCard(printer) {
     const cfg = printer.config;
     return `
@@ -736,6 +753,7 @@ function renderMaintenanceCard(printer) {
             <div class="printer-header">
                 <span class="printer-name">${esc(cfg.name)}</span>
                 <span class="printer-state state-maintenance">Maintenance</span>
+                ${printerHideButton(cfg.id)}
                 ${printerZoomButton(cfg.id)}
                 ${printerDiagnosticsControls(cfg.id)}
             </div>
@@ -827,6 +845,7 @@ function renderPrinterCard(printer) {
                 ${controlHTML}
                 ${filesHTML}
                 ${historyHTML}
+                ${printerHideButton(cfg.id)}
                 ${printerZoomButton(cfg.id)}
                 <span class="printer-alert" data-alert-printer="${cfg.id}"></span>
                 ${printerDiagnosticsControls(cfg.id)}

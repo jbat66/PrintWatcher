@@ -531,3 +531,22 @@ test('CC2 Files displays previews, Print and Delete while omitting unsupported D
  d.ctx.printers[0].config.type='prusalink';await d.ctx.loadFileManagerFiles(3);assert.match(d.element('filemanager-list').innerHTML,/title="Download"/);
  assert(!app.includes("const filesHTML = cfg.type === 'elegoo-cc2' ? ''"));
 });
+
+
+test('card Hide uses the saved visibility endpoint and preserves settings',async()=>{
+ const d=dashboard(),app=fs.readFileSync(__dirname+'/app.js','utf8');
+ vm.runInContext(app.slice(app.indexOf('function printerHideButton('),app.indexOf('function renderMaintenanceCard(')),d.ctx);
+ let updated=0,refetched=0;d.ctx.updateDashboard=()=>{updated++;};d.ctx.fetchPrinters=async()=>{refetched++;};d.ctx.checkOk=async response=>response.ok;
+ d.ctx.printers[0].config.name='Keep settings';const button={disabled:false};
+ d.ctx.fetch=async(url,options)=>{assert.equal(url,'/api/printers/1/hide');assert.equal(options.method,'POST');assert.equal(button.disabled,true);return {ok:true};};
+ await d.ctx.hidePrinter(1,button);
+ assert.equal(d.ctx.printers[0].config.enabled,false);assert.equal(d.ctx.printers[0].config.name,'Keep settings');assert.equal(d.ctx.printers.length,2);assert.equal(updated,1);assert.equal(refetched,1);assert.equal(button.disabled,false);
+ assert(app.replace(/\r/g,'').includes('${historyHTML}\n                ${printerHideButton(cfg.id)}\n                ${printerZoomButton(cfg.id)}'));
+});
+
+test('failed Hide leaves the printer visible and releases the button',async()=>{
+ const d=dashboard(),app=fs.readFileSync(__dirname+'/app.js','utf8');
+ vm.runInContext(app.slice(app.indexOf('function printerHideButton('),app.indexOf('function renderMaintenanceCard(')),d.ctx);
+ d.ctx.fetch=async()=>({ok:false});d.ctx.checkOk=async response=>response.ok;d.ctx.updateDashboard=()=>assert.fail('failed Hide changed dashboard');
+ const button={disabled:false};await d.ctx.hidePrinter(1,button);assert.equal(d.ctx.printers[0].config.enabled,true);assert.equal(button.disabled,false);
+});

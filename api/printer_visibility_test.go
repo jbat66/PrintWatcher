@@ -110,10 +110,26 @@ func TestHiddenPrinterRetainsSettingsAndStopsConnection(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("printer did not resume")
 	}
-	h.poller.RemovePrinter(cfg.ID)
+	if w := do(h.handlePrinterByID, "POST", path+"/hide", ""); w.Code != 200 {
+		t.Fatal(w.Body.String())
+	}
+	check(false)
 	select {
 	case <-p.closed:
 	case <-time.After(time.Second):
 		t.Fatal("cleanup did not close connection")
+	}
+}
+
+func TestHidePrinterRejectsWrongMethodAndMissingPrinter(t *testing.T) {
+	h, _ := newTestHandler(t)
+	for _, tc := range []struct {
+		method string
+		code   int
+	}{{"GET", 405}, {"POST", 404}} {
+		w := do(h.handlePrinterByID, tc.method, "/api/printers/999/hide", "")
+		if w.Code != tc.code {
+			t.Fatalf("%s: %d %s", tc.method, w.Code, w.Body.String())
+		}
 	}
 }

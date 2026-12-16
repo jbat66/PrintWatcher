@@ -119,6 +119,18 @@ docker run -d \
 
 Open `http://<docker host IP>:8080` — first run prompts you to create a login. Once in, click the settings gear and add your first printer. Use the printer’s URL and its API key or PrusaLink username and password.
 
+### Test builds
+
+To follow the camera-restart test branch in Unraid, set **Repository** to:
+
+```text
+ghcr.io/jbat66/printwatcher:test
+```
+
+Pushes to `codex/prusa-camera-restart-test` run the browser and Go race tests, build and smoke-test a container, and publish `:test` plus the exact app version. Test releases are GitHub prereleases; `:latest` continues to track the stable release. Use Unraid’s **Check for Updates** and update the container to install a newer test build.
+
+Each completed test change needs a new date-based `VERSION` and matching annotated tag. Start the tag annotation with `Test release:` and push the branch and tag atomically so the workflow can verify them together. See [test release instructions](.github/TEST_RELEASES.md).
+
 ### Docker Compose
 
 ```yaml

@@ -62,6 +62,8 @@ jobs:
             test "$GITHUB_REF_NAME" = "$VERSION"
           fi
           echo "value=$VERSION" >> "$GITHUB_OUTPUT"
+      - name: Use anonymous access for public build images
+        run: docker logout docker.io
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
       - name: Log in to GitHub Container Registry

@@ -39,5 +39,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - name: Use anonymous access for public build images
+        run: docker logout docker.io
       - name: Build image
         run: docker build --build-arg VERSION=ci-test -t printwatcher:ci-test .

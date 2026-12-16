@@ -127,7 +127,7 @@ To follow experimental builds in Unraid, set **Repository** to:
 ghcr.io/jbat66/printwatcher:test
 ```
 
-Buddy camera restart and automatic token renewal are available in stable releases starting with **v2026.12.16.7**. Use `:latest` for these features. The earlier `:test` image may still contain the temporary testing button; that button and its bypass are removed from the stable release.
+Buddy camera restart and automatic token renewal are available in published stable releases starting with **v2026.12.16.8**. Use `:latest` for these features. The earlier `:test` image may still contain the temporary testing button; that button and its bypass are removed from the stable release.
 
 Pushes to `codex/prusa-camera-restart-test` run the browser and Go race tests, build and smoke-test a container, and publish `:test` plus the exact app version. Test releases are GitHub prereleases; `:latest` continues to track the stable release. Use Unraid’s **Check for Updates** and update the container to install a newer test build.
 

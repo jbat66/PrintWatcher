@@ -1,5 +1,7 @@
 # Buddy camera restart through Prusa Connect
 
+Available in the published stable release **v2026.12.16.8** and later. In Unraid, use `ghcr.io/jbat66/printwatcher:latest` and update the container. Existing camera credentials remain saved when switching from `:test` with the same appdata directory. The temporary always-available test button and its server-side bypass are removed from the stable release.
+
 In Settings → Cameras → Edit camera, **Prusa Connect camera restart (optional for Prusa cameras)** accepts the camera token plus either an account access token or an optional refresh token.
 
 ## Automatic access-token renewal
@@ -30,6 +32,19 @@ Eligibility is checked about every 15 seconds while the page is visible. One-min
 Restart is manual. Clicking rechecks all conditions on the server and sends the camera reboot trigger through Prusa Connect. It requests a restart of the Buddy camera independently of printer controls. The response means the command was sent; recovery is confirmed when frames arrive again. After sending a command, a fresh minute of failed observation is required before another restart becomes available. Cloud access must work even when the local stream is stalled.
 
 Camera, access, and refresh tokens are stored in PrintWatcher’s configuration database and included in configuration exports, like printer API keys. Normal camera and dashboard responses expose only a configured flag, not the saved tokens.
+
+## Checking renewal and restart failures
+
+To test renewal without waiting for an access token to expire:
+
+1. Save a valid refresh token using the separate private session described above, and keep the existing camera token.
+2. In Edit camera, replace the account access token with this deliberately expired test value: `eyJhbGciOiJub25lIn0.eyJleHAiOjF9.test`.
+3. Save. The next eligible manual Camera Restart must renew access before sending the reboot command. The stable button still requires all three conditions above; changing the token does not bypass the stall or ping checks.
+4. When the camera restarts, renewal and authorization succeeded. PrintWatcher saves the replacement access and refresh tokens, so no cleanup is needed. Leaving a saved access field blank would preserve its old value rather than force renewal.
+
+The user confirmed this expired-token renewal test successfully restarted their Buddy camera on the test branch before promotion to stable.
+
+A failed restart request displays a browser alert with the server error, including token renewal, authorization, camera-offline, or signaling errors. A browser-to-PrintWatcher network failure also displays an alert. Successful command delivery does not guarantee the camera recovers: there is no separate popup if the command was sent but the camera never resumes frames. Check LIVE or SNAP for recovery.
 
 ## Protocol reference
 

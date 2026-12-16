@@ -760,7 +760,7 @@ function renderMaintenanceCard(printer) {
                 ${printerHideButton(cfg.id)}
                 ${printerZoomButton(cfg.id)}
                 <span data-camera-restart="${cfg.id}" hidden></span>
-                ${printerDiagnosticsControls(cfg.id)}
+                ${printerDiagnosticsControls(cfg.id,printer.test_camera_restart)}
             </div>
             <div class="printer-body">
                 <div class="idle-message" data-field="idle-msg">In maintenance — polling paused</div>
@@ -854,7 +854,7 @@ function renderPrinterCard(printer) {
                 ${printerZoomButton(cfg.id)}
                 <span data-camera-restart="${cfg.id}" hidden></span>
                 <span class="printer-alert" data-alert-printer="${cfg.id}"></span>
-                ${printerDiagnosticsControls(cfg.id)}
+                ${printerDiagnosticsControls(cfg.id,printer.test_camera_restart)}
             </div>
             <div class="printer-body">
                 ${sectionHidden ? '' : `
@@ -2478,13 +2478,13 @@ function cameraRestartRecovered(id) {
     record.generation=(record.generation||0)+1;
     if(record.eligible){record.eligible=false;renderCameraRestartButton(id,false);}
 }
-async function restartBuddyCamera(id,button) {
+async function restartBuddyCamera(id,button,testOverride=false) {
     const record=cameraRestartChecks.get(id);
-    if(record?.busy)return;
+    if(record?.busy&&!testOverride)return;
     if(record)record.busy=true;
     button.disabled=true;renderCameraRestartButton(id,false);
     try {
-        const response=await fetch(`/api/printers/${id}/camera-restart`,{method:'POST'});
+        const response=await fetch(`/api/printers/${id}/camera-restart${testOverride?'?test=true':''}`,{method:'POST'});
         if(!await checkOk(response,'Camera restart failed.')) return;
         if(record){record.eligible=false;record.next=Date.now()+15000;}
     } catch(e) {netFail('Camera restart failed.');}
@@ -2497,9 +2497,9 @@ document.addEventListener('visibilitychange',refreshCameraRestartButtons);
 // requests; there is no persistent background ping job on the server.
 const printerDiagnostics = new Map();
 
-function printerDiagnosticsControls(id) {
+function printerDiagnosticsControls(id,testBuild=false) {
     const active = printerDiagnostics.has(id);
-    return `<span class="printer-diagnostics"><span class="diagnostic-results" data-diagnostic-results="${id}" title="ICMP ping from PrintWatcher; does not test the printer API or camera feed"></span><button class="btn btn-sm" data-diagnostics="${id}" aria-pressed="${active}" onclick="event.stopPropagation();toggleDiagnostics(${id})">Diagnostics</button></span>`;
+    return `<span class="printer-diagnostics"><span class="diagnostic-results" data-diagnostic-results="${id}" title="ICMP ping from PrintWatcher; does not test the printer API or camera feed"></span><button class="btn btn-sm" data-diagnostics="${id}" aria-pressed="${active}" onclick="event.stopPropagation();toggleDiagnostics(${id})">Diagnostics</button>${testBuild?`<button class="btn btn-sm btn-camera-restart-test" title="Testing: restart Buddy camera without stall or ping checks" onclick="event.stopPropagation();restartBuddyCamera(${id},this,true)">Camera Restart</button>`:''}</span>`;
 }
 
 function formatDiagnosticSamples(label, samples) {

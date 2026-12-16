@@ -74,6 +74,7 @@ jobs:
           platforms: linux/amd64
           build-args: |
             VERSION=${{ steps.version.outputs.value }}
+            TEST_BUILD=true
           tags: ${{ steps.meta.outputs.tags }}
           labels: |
             ${{ steps.meta.outputs.labels }}
@@ -104,7 +105,7 @@ jobs:
             curl --fail --silent -b /tmp/smoke-cookies "http://127.0.0.1:18080/sounds/$sound.mp3" -o /tmp/alert.mp3
             test -s /tmp/alert.mp3
           done
-          curl --fail --silent -b /tmp/smoke-cookies http://127.0.0.1:18080/api/version | python3 -c 'import json, os, sys; actual = json.load(sys.stdin)["version"]; assert actual == os.environ["EXPECTED_VERSION"], actual; print("App version verified:", actual)'
+          curl --fail --silent -b /tmp/smoke-cookies http://127.0.0.1:18080/api/version | python3 -c 'import json, os, sys; data = json.load(sys.stdin); assert data["test_build"] is True; actual = data["version"]; assert actual == os.environ["EXPECTED_VERSION"], actual; print("App version verified:", actual)'
       - name: Create GitHub release
         uses: softprops/action-gh-release@v3
         with:

@@ -146,3 +146,56 @@ func TestCameraRestartEndpointMethods(t *testing.T) {
 		}
 	}
 }
+
+func TestUnconditionalCameraRestartExistsOnlyInTestBuilds(t *testing.T) {
+	for _, mode := range []string{"stable", "test", "missing-credentials"} {
+		t.Run(mode, func(t *testing.T) {
+			h, d := newTestHandler(t)
+			h.allowTestCameraRestart = mode != "stable"
+			printer := models.PrinterConfig{Name: "Core", Type: "prusalink", URL: "http://10.0.0.50", Enabled: true}
+			if err := d.CreatePrinter(&printer); err != nil {
+				t.Fatal(err)
+			}
+			creds := models.PrusaCameraCredentials{CameraToken: "camera", AccessToken: "account"}
+			if mode == "missing-credentials" {
+				creds = models.PrusaCameraCredentials{}
+			}
+			if _, err := d.CreateCamera("rtsp://10.0.0.51/live", "Buddy", &printer.ID, creds); err != nil {
+				t.Fatal(err)
+			}
+			h.cameraPing = func(context.Context, string) diagnosticSample {
+				t.Fatal("test override must bypass ping")
+				return diagnosticSample{}
+			}
+			calls := 0
+			h.cameraRestart = func(_ context.Context, cameraToken, accountToken string) error {
+				calls++
+				if cameraToken != "camera" || accountToken != "account" {
+					t.Fatal("wrong camera tokens")
+				}
+				return nil
+			}
+			path := fmt.Sprintf("/api/printers/%d/camera-restart", printer.ID)
+			// The original endpoint still requires its usual conditions, even in a test build.
+			w := do(h.handlePrinterByID, "POST", path, "")
+			if w.Code != 409 || calls != 0 {
+				t.Fatal("original restart conditions changed")
+			}
+			w = do(h.handlePrinterByID, "POST", path+"?test=true", "")
+			want := 200
+			if mode == "stable" {
+				want = 403
+			}
+			if mode == "missing-credentials" {
+				want = 409
+			}
+			if w.Code != want || (calls == 1) != (mode == "test") {
+				t.Fatalf("override=%d calls=%d body=%s", w.Code, calls, w.Body.String())
+			}
+			view := h.buildPrinterWithStatus(printer, nil)
+			if view.TestCameraRestart != (mode != "stable") {
+				t.Fatal("incorrect test UI capability")
+			}
+		})
+	}
+}

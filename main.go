@@ -101,7 +101,7 @@ func main() {
 	ingestHandler.RegisterRoutes(mux)
 	mux.HandleFunc("/api/version", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprintf(w, `{"version":%q}`, version)
+		fmt.Fprintf(w, `{"version":%q,"test_build":%t}`, version, api.TestCameraRestartEnabled())
 	})
 
 	webDir := findWebDir()

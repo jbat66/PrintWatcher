@@ -9,6 +9,11 @@ import (
 	"github.com/jbat66/PrintWatcher/models"
 )
 
+// Set by the test image build only. Stable and ordinary local builds keep it disabled.
+var testCameraRestartBuild = "false"
+
+func TestCameraRestartEnabled() bool { return testCameraRestartBuild == "true" }
+
 type cameraHealthRecord struct {
 	url                              string
 	printerID                        int64
@@ -145,32 +150,48 @@ func (h *Handler) restartCamera(w http.ResponseWriter, r *http.Request, id int64
 		http.Error(w, "method not allowed", 405)
 		return
 	}
+	testOverride := r.URL.Query().Get("test") == "true"
+	if testOverride && !h.allowTestCameraRestart {
+		jsonError(w, "unconditional camera restart is available only in test builds", http.StatusForbidden)
+		return
+	}
 	cam, err := h.restartTarget(id)
 	if err != nil {
 		jsonError(w, err.Error(), http.StatusConflict)
 		return
 	}
+	if !testOverride {
+		h.cameraHealthMu.Lock()
+		_, stalled := h.cameraStalledLocked(cam, h.cameraTime())
+		h.cameraHealthMu.Unlock()
+		if !stalled {
+			jsonError(w, "camera must be observed stalled for longer than one minute", http.StatusConflict)
+			return
+		}
+		host, err := diagnosticHost(cam.URL, "")
+		if err != nil {
+			jsonError(w, "camera host is invalid", 400)
+			return
+		}
+		sample := h.pingRestartCamera(r, host)
+		if sample.MS == nil || sample.Error != "" {
+			jsonError(w, "camera does not respond to ping; restart is unavailable", http.StatusConflict)
+			return
+		}
+	}
 	h.cameraHealthMu.Lock()
 	_, stalled := h.cameraStalledLocked(cam, h.cameraTime())
-	h.cameraHealthMu.Unlock()
-	if !stalled {
-		jsonError(w, "camera must be observed stalled for longer than one minute", http.StatusConflict)
-		return
+	if testOverride {
+		record := h.cameraHealth[cam.ID]
+		if record == nil {
+			record = &cameraHealthRecord{url: cam.URL, printerID: *cam.PrinterID, started: h.cameraTime()}
+			h.cameraHealth[cam.ID] = record
+		}
+		stalled = !record.restarting
 	}
-	host, err := diagnosticHost(cam.URL, "")
-	if err != nil {
-		jsonError(w, "camera host is invalid", 400)
-		return
-	}
-	sample := h.pingRestartCamera(r, host)
-	if sample.MS == nil || sample.Error != "" {
-		jsonError(w, "camera does not respond to ping; restart is unavailable", http.StatusConflict)
-		return
-	}
-	h.cameraHealthMu.Lock()
-	_, stalled = h.cameraStalledLocked(cam, h.cameraTime())
 	if stalled {
 		h.cameraHealth[cam.ID].restarting = true
+		h.cameraHealth[cam.ID].lastActivity = h.cameraTime()
 	}
 	h.cameraHealthMu.Unlock()
 	if !stalled {

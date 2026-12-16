@@ -174,6 +174,7 @@ type RecentFile struct {
 }
 
 type PrinterWithStatus struct {
+	TestCameraRestart       bool           `json:"test_camera_restart,omitempty"`
 	Config                  PrinterConfig  `json:"config"`
 	Status                  *PrinterStatus `json:"status"`
 	HasCamera               bool           `json:"has_camera"`

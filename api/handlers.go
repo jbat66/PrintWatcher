@@ -44,12 +44,13 @@ type Handler struct {
 	loginMu    sync.Mutex
 	loginFails map[string][]time.Time
 
-	cameraHealthMu sync.Mutex
-	cameraHealth   map[int64]*cameraHealthRecord
-	cameraNow      func() time.Time
-	cameraPing     func(context.Context, string) diagnosticSample
-	cameraRestart  func(context.Context, string, string) error
-	setupMu        sync.Mutex
+	cameraHealthMu         sync.Mutex
+	cameraHealth           map[int64]*cameraHealthRecord
+	cameraNow              func() time.Time
+	cameraPing             func(context.Context, string) diagnosticSample
+	cameraRestart          func(context.Context, string, string) error
+	setupMu                sync.Mutex
+	allowTestCameraRestart bool
 }
 
 func New(ctx context.Context, database *db.DB, p *poller.Poller) *Handler {
@@ -60,7 +61,7 @@ func New(ctx context.Context, database *db.DB, p *poller.Poller) *Handler {
 		proxy:        &http.Client{Timeout: 30 * time.Second, Transport: netguard.Transport()},
 		errLogLast:   make(map[string]time.Time),
 		loginFails:   make(map[string][]time.Time),
-		cameraHealth: make(map[int64]*cameraHealthRecord), cameraNow: time.Now, cameraPing: pingDiagnostic, cameraRestart: camera.RestartPrusaCamera,
+		cameraHealth: make(map[int64]*cameraHealthRecord), cameraNow: time.Now, cameraPing: pingDiagnostic, cameraRestart: camera.RestartPrusaCamera, allowTestCameraRestart: TestCameraRestartEnabled(),
 	}
 }
 
@@ -147,6 +148,7 @@ func (h *Handler) buildPrinterWithStatus(p models.PrinterConfig, statuses map[in
 	return models.PrinterWithStatus{
 		Config:                  p,
 		CameraRestartConfigured: h.cameraRestartConfigured(p.ID),
+		TestCameraRestart:       h.allowTestCameraRestart,
 		Status:                  statuses[p.ID],
 		HasCamera:               h.hasCameraAssigned(p.ID),
 		DisplayName:             h.poller.GetDisplayName(p.ID),

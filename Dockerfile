@@ -7,9 +7,10 @@ COPY go.mod go.sum ./
 RUN go mod download && go mod verify
 COPY . .
 ARG VERSION=dev
+ARG TEST_BUILD=false
 # -mod=readonly: build exactly what the committed go.mod/go.sum describe
 # (no tidy at build time re-resolving versions go.sum never verified).
-RUN CGO_ENABLED=1 go build -mod=readonly -o printwatcher -ldflags="-s -w -X main.version=${VERSION}" .
+RUN CGO_ENABLED=1 go build -mod=readonly -o printwatcher -ldflags="-s -w -X main.version=${VERSION} -X github.com/jbat66/PrintWatcher/api.testCameraRestartBuild=${TEST_BUILD}" .
 RUN CGO_ENABLED=1 go build -mod=readonly -o backfill-history ./cmd/backfill-history
 
 FROM alpine:3.24

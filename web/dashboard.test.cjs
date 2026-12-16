@@ -589,3 +589,21 @@ test('camera credential fields open blank and preserve saved values by default',
  d.element('camera-prusa-token').value='old';d.element('camera-prusa-access').value='old';d.element('camera-prusa-clear').checked=true;
  d.ctx.resetPrusaCameraFields(true);assert.equal(d.element('camera-prusa-token').value,'');assert.equal(d.element('camera-prusa-access').value,'');assert.equal(d.element('camera-prusa-clear').checked,false);assert.match(d.element('camera-prusa-access').placeholder,/leave blank to keep/);
 });
+
+
+test('test-only camera restart stays right of Diagnostics while original eligibility is preserved',async()=>{
+ const d=restartDashboard();let eligible=false;
+ d.ctx.fetch=async()=>({ok:true,json:async()=>({eligible})});
+ await d.ctx.refreshCameraRestartButtons();assert.equal(d.element('restart-1').innerHTML,'');
+ let controls=d.ctx.printerDiagnosticsControls(1,true);assert(controls.indexOf('>Diagnostics</button>')<controls.indexOf('>Camera Restart</button>'));assert.match(controls,/restartBuddyCamera\(1,this,true\)/);
+ assert(!d.ctx.printerDiagnosticsControls(1,false).includes('>Camera Restart</button>'));
+ eligible=true;d.advance(15000);await d.ctx.refreshCameraRestartButtons();
+ assert.equal((controls+d.element('restart-1').innerHTML).match(/>Camera Restart<\/button>/g).length,2);
+ d.ctx.cameraRestartRecovered(1);assert.equal(d.element('restart-1').innerHTML,'');assert.match(controls,/>Camera Restart<\/button>/);
+});
+
+test('test camera restart sends the explicit override while the camera is healthy',async()=>{
+ const d=restartDashboard();d.ctx.checkOk=async response=>response.ok;let overrideSent=false;
+ d.ctx.fetch=async(url,options)=>{if(options.method==='POST'){assert.equal(url,'/api/printers/1/camera-restart?test=true');overrideSent=true;}return {ok:true,json:async()=>({eligible:false})};};
+ await d.ctx.refreshCameraRestartButtons();await d.ctx.restartBuddyCamera(1,{disabled:false},true);assert(overrideSent);
+});

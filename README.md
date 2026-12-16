@@ -127,6 +127,8 @@ To follow the camera-restart test branch in Unraid, set **Repository** to:
 ghcr.io/jbat66/printwatcher:test
 ```
 
+Test builds temporarily include an always-visible **Camera Restart** button to the right of **Diagnostics** for manual testing. The original conditional restart button remains. Both use the saved Prusa Connect tokens; the temporary test button bypasses the stall and ping checks and is disabled in stable builds.
+
 Pushes to `codex/prusa-camera-restart-test` run the browser and Go race tests, build and smoke-test a container, and publish `:test` plus the exact app version. Test releases are GitHub prereleases; `:latest` continues to track the stable release. Use Unraid’s **Check for Updates** and update the container to install a newer test build.
 
 Each completed test change needs a new date-based `VERSION` and matching annotated tag. Start the tag annotation with `Test release:` and push the branch and tag atomically so the workflow can verify them together. See [test release instructions](.github/TEST_RELEASES.md).

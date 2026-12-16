@@ -47,7 +47,7 @@ function dashboard() {
             addEventListener() {}, createElement: () => ({setAttribute() {}})
         },
         printers: [1, 2].map(id => ({config: {id, enabled: true, notification_sound: id === 1 ? 'Cuckoo.mp3' : 'RedAlert.mp3'}, status: {state: 'printing', job: {remaining_secs: 600}}})),
-        refreshLiveCameras() {}, getWebcamMode: () => 'live', formatTime: value => `${value}s`,
+        refreshLiveCameras() {}, refreshCameraRestartButtons() {}, cameraRestartRecovered() {}, getWebcamMode: () => 'live', formatTime: value => `${value}s`,
         Date: {now: () => now}, setInterval() {}, AbortController, setTimeout() {}, clearTimeout() {},
         fetch: async url => { fetched.push(url); return {ok: true, arrayBuffer: async () => url}; }
     };
@@ -549,4 +549,66 @@ test('failed Hide leaves the printer visible and releases the button',async()=>{
  vm.runInContext(app.slice(app.indexOf('function printerHideButton('),app.indexOf('function renderMaintenanceCard(')),d.ctx);
  d.ctx.fetch=async()=>({ok:false});d.ctx.checkOk=async response=>response.ok;d.ctx.updateDashboard=()=>assert.fail('failed Hide changed dashboard');
  const button={disabled:false};await d.ctx.hidePrinter(1,button);assert.equal(d.ctx.printers[0].config.enabled,true);assert.equal(button.disabled,false);
+});
+
+
+function restartDashboard(){
+ const d=dashboard(),app=fs.readFileSync(__dirname+'/app.js','utf8');
+ d.ctx.document.querySelector=selector=>{const m=selector.match(/data-camera-restart="(\d+)"/);return m?d.element('restart-'+m[1]):null;};
+ vm.runInContext(app.slice(app.indexOf('// Optional Buddy camera restart;'),app.indexOf('// Per-printer connection diagnostics')),d.ctx);
+ d.ctx.printers[0].camera_restart_configured=true;
+ return d;
+}
+
+test('camera restart button requires server eligibility and configured credentials; frames hide it',async()=>{
+ const d=restartDashboard();d.ctx.fetch=async url=>{d.fetched.push(url);return {ok:true,json:async()=>({eligible:true})};};
+ await d.ctx.refreshCameraRestartButtons();assert.equal(d.fetched.length,1);assert.equal(d.fetched[0],'/api/printers/1/camera-restart-status');
+ assert.match(d.element('restart-1').innerHTML,/Camera Restart/);assert.equal(d.element('restart-2').innerHTML,'');
+ d.ctx.cameraRestartRecovered(1);assert.equal(d.element('restart-1').innerHTML,'');
+ d.advance(15000);d.ctx.printers[0].config.enabled=false;await d.ctx.refreshCameraRestartButtons();assert.equal(d.fetched.length,1);assert.equal(d.element('restart-1').innerHTML,'');
+});
+
+test('late restart eligibility cannot replace a recovered camera with a restart button',async()=>{
+ const d=restartDashboard();let resolve;
+ d.ctx.fetch=()=>new Promise(r=>{resolve=r;});const pending=d.ctx.refreshCameraRestartButtons();
+ d.ctx.cameraRestartRecovered(1);resolve({ok:true,json:async()=>({eligible:true})});await pending;
+ assert.equal(d.element('restart-1').innerHTML,'');
+});
+
+test('camera restart is manual and uses only the selected printer camera endpoint',async()=>{
+ const d=restartDashboard();d.ctx.checkOk=async response=>response.ok;const methods=[];
+ d.ctx.fetch=async(url,options)=>{methods.push([url,options.method]);return {ok:true,json:async()=>({eligible:true})};};
+ await d.ctx.refreshCameraRestartButtons();assert.equal(methods.length,1);
+ await d.ctx.restartBuddyCamera(1,{disabled:false});assert(methods.some(([url,method])=>url==='/api/printers/1/camera-restart'&&method==='POST'));
+ assert(!methods.some(([url])=>url.includes('/control')||url.includes('/power')));
+});
+
+test('camera credential fields open blank and preserve saved values by default',()=>{
+ const d=dashboard(),app=fs.readFileSync(__dirname+'/app.js','utf8');
+ vm.runInContext(app.slice(app.indexOf('function resetPrusaCameraFields('),app.indexOf('function openAddCameraModal(')),d.ctx);
+ d.element('camera-prusa-token').value='old';d.element('camera-prusa-access').value='old';d.element('camera-prusa-clear').checked=true;
+ d.ctx.resetPrusaCameraFields(true);assert.equal(d.element('camera-prusa-token').value,'');assert.equal(d.element('camera-prusa-access').value,'');assert.equal(d.element('camera-prusa-clear').checked,false);assert.match(d.element('camera-prusa-access').placeholder,/leave blank to keep/);
+});
+
+
+test('Diagnostics never includes an unconditional camera restart control',()=>{
+ const d=restartDashboard();
+ assert(!d.ctx.printerDiagnosticsControls(1).includes('Camera Restart'));
+});
+
+test('saved refresh credentials open blank without implying an access token is saved',()=>{
+ const d=dashboard(),app=fs.readFileSync(__dirname+'/app.js','utf8');
+ vm.runInContext(app.slice(app.indexOf('function resetPrusaCameraFields('),app.indexOf('function openAddCameraModal(')),d.ctx);
+ d.element('camera-prusa-refresh').value='old-secret';
+ d.ctx.resetPrusaCameraFields(true,true,false);
+ assert.equal(d.element('camera-prusa-refresh').value,'');assert.match(d.element('camera-prusa-refresh').placeholder,/Saved/);assert.equal(d.element('camera-prusa-access').placeholder,'Optional token');
+});
+
+test('camera settings send the optional refresh token and preserve clear-all behavior',async()=>{
+ const d=dashboard(),app=fs.readFileSync(__dirname+'/app.js','utf8');
+ vm.runInContext(app.slice(app.indexOf('async function saveCamera('),app.indexOf('async function saveCameraOrientation(')),d.ctx);
+ for(const [id,value] of Object.entries({'camera-id':'1','camera-printer':'','camera-url':'rtsp://10.0.0.51/live','camera-name':'Buddy','camera-prusa-token':'','camera-prusa-access':'','camera-prusa-refresh':'new-refresh'}))d.element(id).value=value;
+ d.element('camera-prusa-clear').checked=false;d.ctx.checkOk=async()=>true;d.ctx.closeModal=()=>{};d.ctx.loadCameras=async()=>{};d.ctx.openSettings=()=>{};
+ d.ctx.fetch=async(url,request)=>{const body=JSON.parse(request.body);assert.equal(url,'/api/cameras/1');assert.equal(body.prusa_refresh_token,'new-refresh');assert.equal(body.prusa_connect_access_token,'');assert.equal(body.clear_prusa_connect,false);return {ok:true};};
+ await d.ctx.saveCamera({preventDefault(){}});
 });

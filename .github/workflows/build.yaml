@@ -12,7 +12,30 @@ env:
   IMAGE_NAME: ghcr.io/jbat66/printwatcher
 
 jobs:
+  stable_release:
+    runs-on: ubuntu-latest
+    outputs:
+      stable: ${{ steps.channel.outputs.stable }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Select stable releases
+        id: channel
+        run: |
+          NOTE=""
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            NOTE=$(git for-each-ref --format='%(contents)' "$GITHUB_REF")
+          fi
+          STABLE=false
+          if [[ "$GITHUB_REF" != refs/heads/codex/prusa-camera-restart-test && "$NOTE" != 'Test release:'* ]] && git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            STABLE=true
+          fi
+          echo "stable=$STABLE" >> "$GITHUB_OUTPUT"
+
   test:
+    needs: stable_release
+    if: needs.stable_release.outputs.stable == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -88,6 +111,9 @@ jobs:
           curl --fail http://127.0.0.1:18080/favicon.png -o /tmp/favicon.png
           curl --fail --silent -c /tmp/smoke-cookies -X POST --data-urlencode 'username=smoke' --data-urlencode 'password=PrintWatcher-smoke-test-only' http://127.0.0.1:18080/setup -o /dev/null
           curl --fail --silent -b /tmp/smoke-cookies http://127.0.0.1:18080/live-camera.js | grep CameraMultipartDecoder
+          curl --fail --silent -b /tmp/smoke-cookies http://127.0.0.1:18080/app.js -o /tmp/app.js
+          ! grep -q 'btn-camera-restart-test' /tmp/app.js
+          ! grep -q 'testOverride' /tmp/app.js
           for sound in AlarmSoundEffect ClockChimes Cuckoo RedAlert; do
             curl --fail --silent -b /tmp/smoke-cookies "http://127.0.0.1:18080/sounds/$sound.mp3" -o /tmp/alert.mp3
             test -s /tmp/alert.mp3

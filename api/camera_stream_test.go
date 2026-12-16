@@ -46,7 +46,11 @@ func TestCameraRelayAllowsRepeatedIdenticalFrames(t *testing.T) {
 	}
 	wire += "--cam--\r\n"
 	w := httptest.NewRecorder()
-	err := relayCameraStream(context.Background(), w, io.NopCloser(strings.NewReader(wire)), "multipart/x-mixed-replace; boundary=cam", time.Second)
+	frames := 0
+	err := relayCameraStream(context.Background(), w, io.NopCloser(strings.NewReader(wire)), "multipart/x-mixed-replace; boundary=cam", time.Second, func() { frames++ })
+	if frames != 3 {
+		t.Fatalf("complete frame observer: %d", frames)
+	}
 	if err != io.EOF {
 		t.Fatalf("relay: %v", err)
 	}

@@ -50,6 +50,7 @@ Plugin architecture — new platforms should be straightforward to add.
 - Hide unused printers using the card’s **Hide** button (between History and Zoom) or printer settings. This stops polling without deleting their configuration; restore them from Settings.
 - Per-printer Diagnostics toggle — continuous ten-ping batches show whole-millisecond average and low–high latency, with packet loss reported separately.
 - Prominent remaining-time display — cyan background, black countdown, and dark charcoal label in normal and zoomed printer cards.
+- Optional Buddy camera **Camera Restart** through Prusa Connect, shown only after more than one minute without complete frames and a successful camera ping. Configure optional tokens in Edit camera; an optional refresh token automatically renews account access before a manual restart. See [setup and behavior](docs/prusa-camera-restart.md).
 - Automatic live-camera recovery — reconnects after 15 seconds without a complete frame, with retries backing off from 2 to 30 seconds.
 - Live-camera recovery preserves Zoom and enlarged views; hidden-tab connections resume when the app becomes visible again.
 - Print control — pause, resume, cancel
@@ -117,6 +118,20 @@ docker run -d \
 ```
 
 Open `http://<docker host IP>:8080` — first run prompts you to create a login. Once in, click the settings gear and add your first printer. Use the printer’s URL and its API key or PrusaLink username and password.
+
+### Test builds
+
+To follow experimental builds in Unraid, set **Repository** to:
+
+```text
+ghcr.io/jbat66/printwatcher:test
+```
+
+Buddy camera restart and automatic token renewal are available in stable releases starting with **v2026.12.16.7**. Use `:latest` for these features. The earlier `:test` image may still contain the temporary testing button; that button and its bypass are removed from the stable release.
+
+Pushes to `codex/prusa-camera-restart-test` run the browser and Go race tests, build and smoke-test a container, and publish `:test` plus the exact app version. Test releases are GitHub prereleases; `:latest` continues to track the stable release. Use Unraid’s **Check for Updates** and update the container to install a newer test build.
+
+Each completed test change needs a new date-based `VERSION` and matching annotated tag. Start the tag annotation with `Test release:` and push the branch and tag atomically so the workflow can verify them together. See [test release instructions](.github/TEST_RELEASES.md).
 
 ### Docker Compose
 

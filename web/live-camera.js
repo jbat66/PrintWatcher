@@ -105,6 +105,7 @@ async function connectLiveCamera(record) {
             if(liveCameras.get(record.id)!==record || controller.signal.aborted) return;
             for(const frame of decoder.push(value)) {
                 armWatchdog();record.attempt=0;
+                if(typeof cameraRestartRecovered==='function') cameraRestartRecovered(record.id);
                 const previous=record.url;
                 record.url=URL.createObjectURL(new Blob([frame],{type:'image/jpeg'}));
                 record.img.src=record.url;

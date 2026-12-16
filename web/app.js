@@ -653,6 +653,8 @@ function webcamRecovered(img) {
     // a recovered stream invisible in both the card and enlarged view.
     img.style.display = '';
     const container = img.parentElement;
+    const id=Number(container.closest('[data-printer-id]')?.dataset?.printerId);
+    if(id&&getWebcamMode(id)!=='plate')cameraRestartRecovered(id);
     container.querySelector('.webcam-placeholder').style.display = 'none';
     container.classList.remove('webcam-collapsed');
     const beside = container.closest('[data-printer-id]')?.querySelector('.thumb-beside');
@@ -709,6 +711,7 @@ function updateDashboard() {
         refreshDiagnostics();
         refreshLiveCameras();
         renderBrowserAlerts();
+        refreshCameraRestartButtons();
         return;
     }
 
@@ -727,6 +730,7 @@ function updateDashboard() {
     refreshDiagnostics();
     refreshLiveCameras();
     renderBrowserAlerts();
+    refreshCameraRestartButtons();
 }
 
 function printerHideButton(id) {
@@ -755,6 +759,7 @@ function renderMaintenanceCard(printer) {
                 <span class="printer-state state-maintenance">Maintenance</span>
                 ${printerHideButton(cfg.id)}
                 ${printerZoomButton(cfg.id)}
+                <span data-camera-restart="${cfg.id}" hidden></span>
                 ${printerDiagnosticsControls(cfg.id)}
             </div>
             <div class="printer-body">
@@ -847,6 +852,7 @@ function renderPrinterCard(printer) {
                 ${historyHTML}
                 ${printerHideButton(cfg.id)}
                 ${printerZoomButton(cfg.id)}
+                <span data-camera-restart="${cfg.id}" hidden></span>
                 <span class="printer-alert" data-alert-printer="${cfg.id}"></span>
                 ${printerDiagnosticsControls(cfg.id)}
             </div>
@@ -1524,11 +1530,19 @@ function populateCameraPrinterOptions(selectedId) {
         .join('');
 }
 
+function resetPrusaCameraFields(saved) {
+    for (const id of ['camera-prusa-token','camera-prusa-access']) {
+        const field=document.getElementById(id);field.value='';field.placeholder=saved?'Saved; leave blank to keep':'Optional token';
+    }
+    document.getElementById('camera-prusa-clear').checked=false;
+}
+
 function openAddCameraModal() {
     document.getElementById('camera-modal-title').textContent = 'Add camera';
     document.getElementById('camera-id').value = '';
     document.getElementById('camera-url').value = '';
     document.getElementById('camera-name').value = '';
+    resetPrusaCameraFields(false);
     document.getElementById('camera-orientation-group').style.display = 'none';
     populateCameraPrinterOptions(null);
     document.getElementById('camera-modal').classList.add('active');
@@ -1541,6 +1555,7 @@ function openEditCameraModal(id) {
     document.getElementById('camera-id').value = cam.id;
     document.getElementById('camera-url').value = cam.url;
     document.getElementById('camera-name').value = cam.name;
+    resetPrusaCameraFields(cam.has_prusa_connect);
     populateCameraPrinterOptions(cam.printer_id);
     const isRTSP = /^rtsp:/i.test(cam.url);
     document.getElementById('camera-orientation-group').style.display = isRTSP ? 'none' : 'block';
@@ -1567,6 +1582,9 @@ async function saveCamera(e) {
     const data = {
         url: document.getElementById('camera-url').value,
         name: document.getElementById('camera-name').value,
+        prusa_camera_token: document.getElementById('camera-prusa-token').value,
+        prusa_connect_access_token: document.getElementById('camera-prusa-access').value,
+        clear_prusa_connect: document.getElementById('camera-prusa-clear').checked,
         printer_id: printerIdStr ? parseInt(printerIdStr) : null,
     };
 
@@ -2427,6 +2445,53 @@ function updateCurrentTime() {
 
 updateCurrentTime();
 setInterval(updateCurrentTime, 1000);
+
+// Optional Buddy camera restart; credentials and eligibility stay server-side.
+const cameraRestartChecks=new Map();
+function renderCameraRestartButton(id,eligible) {
+    eligible=eligible&&printers.some(p=>p.config.id===id&&p.config.enabled!==false&&p.camera_restart_configured);
+    const target=document.querySelector(`[data-camera-restart="${id}"]`);
+    if(target) {target.hidden=!eligible;target.innerHTML=eligible?`<button class="btn btn-sm" onclick="event.stopPropagation();restartBuddyCamera(${id},this)">Camera Restart</button>`:'';}
+}
+async function refreshCameraRestartButtons() {
+    if(document.hidden) return;
+    const active=new Set();
+    for(const printer of printers) {
+        const id=printer.config.id;
+        if(!printer.camera_restart_configured || printer.config.enabled===false) {renderCameraRestartButton(id,false);continue;}
+        active.add(id);
+        const record=cameraRestartChecks.get(id)||{next:0,eligible:false,busy:false};cameraRestartChecks.set(id,record);
+        renderCameraRestartButton(id,record.eligible&&!record.busy);
+        if(record.busy || Date.now()<record.next) continue;
+        record.busy=true;record.next=Date.now()+15000;
+        const generation=record.generation||0;
+        try {
+            const response=await fetch(`/api/printers/${id}/camera-restart-status`,{cache:'no-store'});
+            const data=response.ok?await response.json():{};record.eligible=data.eligible===true&&(record.generation||0)===generation;
+        } catch(e) {record.eligible=false;}
+        finally {record.busy=false;renderCameraRestartButton(id,record.eligible);}
+    }
+    for(const id of cameraRestartChecks.keys()) if(!active.has(id)) cameraRestartChecks.delete(id);
+}
+function cameraRestartRecovered(id) {
+    const record=cameraRestartChecks.get(id);if(!record)return;
+    record.generation=(record.generation||0)+1;
+    if(record.eligible){record.eligible=false;renderCameraRestartButton(id,false);}
+}
+async function restartBuddyCamera(id,button) {
+    const record=cameraRestartChecks.get(id);
+    if(record?.busy)return;
+    if(record)record.busy=true;
+    button.disabled=true;renderCameraRestartButton(id,false);
+    try {
+        const response=await fetch(`/api/printers/${id}/camera-restart`,{method:'POST'});
+        if(!await checkOk(response,'Camera restart failed.')) return;
+        if(record){record.eligible=false;record.next=Date.now()+15000;}
+    } catch(e) {netFail('Camera restart failed.');}
+    finally {button.disabled=false;if(record){record.busy=false;record.next=0;}refreshCameraRestartButtons();}
+}
+setInterval(refreshCameraRestartButtons,15000);
+document.addEventListener('visibilitychange',refreshCameraRestartButtons);
 
 // Per-printer connection diagnostics. Each browser owns its toggles and
 // requests; there is no persistent background ping job on the server.

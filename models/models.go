@@ -78,12 +78,20 @@ type SmartPlug struct {
 // Camera is a directly-configured HTTP or RTSP camera, managed independently
 // of printers and optionally assigned to any one of them. When assigned, it
 // overrides whatever webcam a printer's own plugin would otherwise discover.
+type PrusaCameraCredentials struct {
+	CameraToken string
+	AccessToken string
+}
+
 type Camera struct {
-	ID          int64  `json:"id"`
-	PrinterID   *int64 `json:"printer_id"`
-	PrinterName string `json:"printer_name,omitempty"`
-	URL         string `json:"url"`
-	Name        string `json:"name"`
+	ID                      int64  `json:"id"`
+	PrinterID               *int64 `json:"printer_id"`
+	PrinterName             string `json:"printer_name,omitempty"`
+	URL                     string `json:"url"`
+	Name                    string `json:"name"`
+	PrusaCameraToken        string `json:"-"`
+	PrusaConnectAccessToken string `json:"-"`
+	HasPrusaConnect         bool   `json:"has_prusa_connect"`
 }
 
 type Temperatures struct {
@@ -166,12 +174,13 @@ type RecentFile struct {
 }
 
 type PrinterWithStatus struct {
-	Config          PrinterConfig  `json:"config"`
-	Status          *PrinterStatus `json:"status"`
-	HasCamera       bool           `json:"has_camera"`
-	DisplayName     string         `json:"display_name"`
-	HasWebcam       bool           `json:"has_webcam"`
-	HasSnapshotLive bool           `json:"has_snapshot_live"`
+	Config                  PrinterConfig  `json:"config"`
+	Status                  *PrinterStatus `json:"status"`
+	HasCamera               bool           `json:"has_camera"`
+	DisplayName             string         `json:"display_name"`
+	HasWebcam               bool           `json:"has_webcam"`
+	HasSnapshotLive         bool           `json:"has_snapshot_live"`
+	CameraRestartConfigured bool           `json:"camera_restart_configured,omitempty"`
 }
 
 // PrinterStatusSummary is the trimmed, dashboard-facing view of a printer -

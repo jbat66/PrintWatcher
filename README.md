@@ -50,6 +50,7 @@ Plugin architecture — new platforms should be straightforward to add.
 - Hide unused printers using the card’s **Hide** button (between History and Zoom) or printer settings. This stops polling without deleting their configuration; restore them from Settings.
 - Per-printer Diagnostics toggle — continuous ten-ping batches show whole-millisecond average and low–high latency, with packet loss reported separately.
 - Prominent remaining-time display — cyan background, black countdown, and dark charcoal label in normal and zoomed printer cards.
+- Optional Buddy camera **Camera Restart** through Prusa Connect, shown only after more than one minute without complete frames and a successful camera ping. Configure optional tokens in Edit camera; see [setup and behavior](docs/prusa-camera-restart.md).
 - Automatic live-camera recovery — reconnects after 15 seconds without a complete frame, with retries backing off from 2 to 30 seconds.
 - Live-camera recovery preserves Zoom and enlarged views; hidden-tab connections resume when the app becomes visible again.
 - Print control — pause, resume, cancel

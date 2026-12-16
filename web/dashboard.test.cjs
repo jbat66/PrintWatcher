@@ -47,7 +47,7 @@ function dashboard() {
             addEventListener() {}, createElement: () => ({setAttribute() {}})
         },
         printers: [1, 2].map(id => ({config: {id, enabled: true, notification_sound: id === 1 ? 'Cuckoo.mp3' : 'RedAlert.mp3'}, status: {state: 'printing', job: {remaining_secs: 600}}})),
-        refreshLiveCameras() {}, refreshCameraRestartButtons() {}, cameraRestartRecovered() {}, getWebcamMode: () => 'live', formatTime: value => `${value}s`,
+        refreshLiveCameras() {}, getWebcamMode: () => 'live', formatTime: value => `${value}s`,
         Date: {now: () => now}, setInterval() {}, AbortController, setTimeout() {}, clearTimeout() {},
         fetch: async url => { fetched.push(url); return {ok: true, arrayBuffer: async () => url}; }
     };
@@ -549,43 +549,4 @@ test('failed Hide leaves the printer visible and releases the button',async()=>{
  vm.runInContext(app.slice(app.indexOf('function printerHideButton('),app.indexOf('function renderMaintenanceCard(')),d.ctx);
  d.ctx.fetch=async()=>({ok:false});d.ctx.checkOk=async response=>response.ok;d.ctx.updateDashboard=()=>assert.fail('failed Hide changed dashboard');
  const button={disabled:false};await d.ctx.hidePrinter(1,button);assert.equal(d.ctx.printers[0].config.enabled,true);assert.equal(button.disabled,false);
-});
-
-
-function restartDashboard(){
- const d=dashboard(),app=fs.readFileSync(__dirname+'/app.js','utf8');
- d.ctx.document.querySelector=selector=>{const m=selector.match(/data-camera-restart="(\d+)"/);return m?d.element('restart-'+m[1]):null;};
- vm.runInContext(app.slice(app.indexOf('// Optional Buddy camera restart;'),app.indexOf('// Per-printer connection diagnostics')),d.ctx);
- d.ctx.printers[0].camera_restart_configured=true;
- return d;
-}
-
-test('camera restart button requires server eligibility and configured credentials; frames hide it',async()=>{
- const d=restartDashboard();d.ctx.fetch=async url=>{d.fetched.push(url);return {ok:true,json:async()=>({eligible:true})};};
- await d.ctx.refreshCameraRestartButtons();assert.equal(d.fetched.length,1);assert.equal(d.fetched[0],'/api/printers/1/camera-restart-status');
- assert.match(d.element('restart-1').innerHTML,/Camera Restart/);assert.equal(d.element('restart-2').innerHTML,'');
- d.ctx.cameraRestartRecovered(1);assert.equal(d.element('restart-1').innerHTML,'');
- d.advance(15000);d.ctx.printers[0].config.enabled=false;await d.ctx.refreshCameraRestartButtons();assert.equal(d.fetched.length,1);assert.equal(d.element('restart-1').innerHTML,'');
-});
-
-test('late restart eligibility cannot replace a recovered camera with a restart button',async()=>{
- const d=restartDashboard();let resolve;
- d.ctx.fetch=()=>new Promise(r=>{resolve=r;});const pending=d.ctx.refreshCameraRestartButtons();
- d.ctx.cameraRestartRecovered(1);resolve({ok:true,json:async()=>({eligible:true})});await pending;
- assert.equal(d.element('restart-1').innerHTML,'');
-});
-
-test('camera restart is manual and uses only the selected printer camera endpoint',async()=>{
- const d=restartDashboard();d.ctx.checkOk=async response=>response.ok;const methods=[];
- d.ctx.fetch=async(url,options)=>{methods.push([url,options.method]);return {ok:true,json:async()=>({eligible:true})};};
- await d.ctx.refreshCameraRestartButtons();assert.equal(methods.length,1);
- await d.ctx.restartBuddyCamera(1,{disabled:false});assert(methods.some(([url,method])=>url==='/api/printers/1/camera-restart'&&method==='POST'));
- assert(!methods.some(([url])=>url.includes('/control')||url.includes('/power')));
-});
-
-test('camera credential fields open blank and preserve saved values by default',()=>{
- const d=dashboard(),app=fs.readFileSync(__dirname+'/app.js','utf8');
- vm.runInContext(app.slice(app.indexOf('function resetPrusaCameraFields('),app.indexOf('function openAddCameraModal(')),d.ctx);
- d.element('camera-prusa-token').value='old';d.element('camera-prusa-access').value='old';d.element('camera-prusa-clear').checked=true;
- d.ctx.resetPrusaCameraFields(true);assert.equal(d.element('camera-prusa-token').value,'');assert.equal(d.element('camera-prusa-access').value,'');assert.equal(d.element('camera-prusa-clear').checked,false);assert.match(d.element('camera-prusa-access').placeholder,/leave blank to keep/);
 });

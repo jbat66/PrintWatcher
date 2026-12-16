@@ -251,16 +251,6 @@
                     </select>
                     <div class="form-hint">Overrides that printer's own webcam, if any.</div>
                 </div>
-                <fieldset class="form-group">
-                    <legend>Prusa Connect camera restart (optional for Prusa cameras)</legend>
-                    <p class="form-hint">Used only when you request a Buddy camera restart. Leave empty for other cameras. Access tokens expire and may need replacing. Restart requires both tokens; your PrusaLink printer API key is separate.</p>
-                    <label for="camera-prusa-token">Prusa Connect camera token</label>
-                    <input type="password" id="camera-prusa-token" autocomplete="off" maxlength="512" placeholder="Optional camera token">
-                    <label for="camera-prusa-access">Prusa Connect account access token</label>
-                    <input type="password" id="camera-prusa-access" autocomplete="off" maxlength="16384" placeholder="Optional account access token">
-                    <p class="form-hint">Use the camera token from Prusa Connect’s Camera Details. The account access token is the auth.access_token value in your signed-in browser’s Developer Tools → Storage → Local Storage for connect.prusa3d.com. Never share these tokens.</p>
-                    <label style="display:flex;align-items:center;gap:0.5rem;font-weight:normal"><input type="checkbox" id="camera-prusa-clear" style="width:auto">Remove saved Prusa Connect credentials</label>
-                </fieldset>
                 <div class="form-group" id="camera-orientation-group" style="display:none">
                     <label>Camera settings</label>
                     <div class="form-hint field-spaced"><a id="camera-web-link" class="printer-link" href="#" target="_blank" rel="noopener">Open camera web UI &#8599;</a></div>

@@ -25,7 +25,7 @@ func cameraSnapshot(source io.Reader, contentType string) ([]byte, error) {
 
 // Watch complete frames, rather than socket activity: headers or a partial
 // JPEG must not keep a broken upstream stream alive indefinitely.
-func relayCameraStream(ctx context.Context, w http.ResponseWriter, source io.ReadCloser, contentType string, timeout time.Duration, onFrame ...func()) error {
+func relayCameraStream(ctx context.Context, w http.ResponseWriter, source io.ReadCloser, contentType string, timeout time.Duration) error {
 	_, params, err := mime.ParseMediaType(contentType)
 	if err != nil || params["boundary"] == "" {
 		return fmt.Errorf("camera did not return an MJPEG stream")
@@ -55,11 +55,6 @@ func relayCameraStream(ctx context.Context, w http.ResponseWriter, source io.Rea
 		}
 		if ctx.Err() != nil {
 			return ctx.Err()
-		}
-		for _, observe := range onFrame {
-			if observe != nil {
-				observe()
-			}
 		}
 		watchdog.Reset(timeout)
 		controller.SetWriteDeadline(time.Now().Add(timeout))

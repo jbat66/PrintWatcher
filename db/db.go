@@ -169,12 +169,6 @@ func (db *DB) migrate() error {
 		return err
 	}
 
-	for _, column := range []string{"prusa_camera_token", "prusa_connect_access_token"} {
-		if err := db.addColumn("cameras", column, "TEXT NOT NULL DEFAULT ''"); err != nil {
-			return err
-		}
-	}
-
 	// Migration: add hide_model column to printers if missing (existing databases)
 	if err := db.addColumn("printers", "hide_model", "INTEGER NOT NULL DEFAULT 0"); err != nil {
 		return err
@@ -491,7 +485,7 @@ func (db *DB) DeleteSmartPlug(id int64) error {
 // Cameras — HTTP or RTSP devices, managed independently of printers, optionally assigned to one.
 
 const cameraSelect = `
-	SELECT c.id, c.printer_id, c.url, c.name, COALESCE(p.name, ''), c.prusa_camera_token, c.prusa_connect_access_token
+	SELECT c.id, c.printer_id, c.url, c.name, COALESCE(p.name, '')
 	FROM cameras c LEFT JOIN printers p ON p.id = c.printer_id
 `
 
@@ -541,13 +535,12 @@ func scanCameras(rows *sql.Rows) ([]models.Camera, error) {
 	for rows.Next() {
 		var c models.Camera
 		var printerID sql.NullInt64
-		if err := rows.Scan(&c.ID, &printerID, &c.URL, &c.Name, &c.PrinterName, &c.PrusaCameraToken, &c.PrusaConnectAccessToken); err != nil {
+		if err := rows.Scan(&c.ID, &printerID, &c.URL, &c.Name, &c.PrinterName); err != nil {
 			return nil, err
 		}
 		if printerID.Valid {
 			c.PrinterID = &printerID.Int64
 		}
-		c.HasPrusaConnect = c.PrusaCameraToken != "" && c.PrusaConnectAccessToken != ""
 		cams = append(cams, c)
 	}
 	return cams, rows.Err()
@@ -563,13 +556,9 @@ func (db *DB) unassignOtherCameras(printerID int64, exceptID int64) error {
 	return err
 }
 
-func (db *DB) CreateCamera(url, name string, printerID *int64, credentials ...models.PrusaCameraCredentials) (int64, error) {
-	var creds models.PrusaCameraCredentials
-	if len(credentials) > 0 {
-		creds = credentials[0]
-	}
-	result, err := db.conn.Exec(`INSERT INTO cameras (printer_id, url, name, prusa_camera_token, prusa_connect_access_token) VALUES (?, ?, ?, ?, ?)`,
-		printerID, url, name, creds.CameraToken, creds.AccessToken)
+func (db *DB) CreateCamera(url, name string, printerID *int64) (int64, error) {
+	result, err := db.conn.Exec(`INSERT INTO cameras (printer_id, url, name) VALUES (?, ?, ?)`,
+		printerID, url, name)
 	if err != nil {
 		return 0, err
 	}
@@ -585,17 +574,10 @@ func (db *DB) CreateCamera(url, name string, printerID *int64, credentials ...mo
 	return id, nil
 }
 
-func (db *DB) UpdateCamera(id int64, url, name string, printerID *int64, credentials ...models.PrusaCameraCredentials) error {
-	if len(credentials) > 0 {
-		creds := credentials[0]
-		if err := affected(db.conn.Exec(`UPDATE cameras SET url=?, name=?, printer_id=?, prusa_camera_token=?, prusa_connect_access_token=? WHERE id=?`, url, name, printerID, creds.CameraToken, creds.AccessToken, id)); err != nil {
-			return err
-		}
-	} else {
-		if err := affected(db.conn.Exec(`UPDATE cameras SET url=?, name=?, printer_id=? WHERE id=?`,
-			url, name, printerID, id)); err != nil {
-			return err
-		}
+func (db *DB) UpdateCamera(id int64, url, name string, printerID *int64) error {
+	if err := affected(db.conn.Exec(`UPDATE cameras SET url=?, name=?, printer_id=? WHERE id=?`,
+		url, name, printerID, id)); err != nil {
+		return err
 	}
 	if printerID != nil {
 		return db.unassignOtherCameras(*printerID, id)

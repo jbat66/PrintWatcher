@@ -44,7 +44,7 @@ func TestConfigExportImportRoundTrip(t *testing.T) {
 	if _, err := src.CreateSmartPlug("", "2", "MQTT Plug", true, &p.ID, "tasmota_topic"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := src.CreateCamera("http://192.168.1.60", "Bed Cam", &p.ID, models.PrusaCameraCredentials{CameraToken: "camera-token", AccessToken: "account-token"}); err != nil {
+	if _, err := src.CreateCamera("http://192.168.1.60", "Bed Cam", &p.ID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := src.CreateIngestTarget("Core One", &p.ID, "core-one", "ingest-key-123"); err != nil {
@@ -134,10 +134,6 @@ func TestConfigExportImportRoundTrip(t *testing.T) {
 	cams, err := dst.ListAllCameras()
 	if err != nil || len(cams) != 1 {
 		t.Fatalf("ListAllCameras: %v, %d cameras", err, len(cams))
-	}
-
-	if !cams[0].HasPrusaConnect || cams[0].PrusaCameraToken != "camera-token" || cams[0].PrusaConnectAccessToken != "account-token" {
-		t.Fatal("optional camera credentials did not round-trip")
 	}
 
 	targets, err := dst.ListIngestTargets()

@@ -44,23 +44,17 @@ type Handler struct {
 	loginMu    sync.Mutex
 	loginFails map[string][]time.Time
 
-	cameraHealthMu sync.Mutex
-	cameraHealth   map[int64]*cameraHealthRecord
-	cameraNow      func() time.Time
-	cameraPing     func(context.Context, string) diagnosticSample
-	cameraRestart  func(context.Context, string, string) error
-	setupMu        sync.Mutex
+	setupMu sync.Mutex
 }
 
 func New(ctx context.Context, database *db.DB, p *poller.Poller) *Handler {
 	return &Handler{
-		db:           database,
-		poller:       p,
-		ctx:          ctx,
-		proxy:        &http.Client{Timeout: 30 * time.Second, Transport: netguard.Transport()},
-		errLogLast:   make(map[string]time.Time),
-		loginFails:   make(map[string][]time.Time),
-		cameraHealth: make(map[int64]*cameraHealthRecord), cameraNow: time.Now, cameraPing: pingDiagnostic, cameraRestart: camera.RestartPrusaCamera,
+		db:         database,
+		poller:     p,
+		ctx:        ctx,
+		proxy:      &http.Client{Timeout: 30 * time.Second, Transport: netguard.Transport()},
+		errLogLast: make(map[string]time.Time),
+		loginFails: make(map[string][]time.Time),
 	}
 }
 
@@ -145,13 +139,12 @@ func (h *Handler) listPrinters(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) buildPrinterWithStatus(p models.PrinterConfig, statuses map[int64]*models.PrinterStatus) models.PrinterWithStatus {
 	hasSnapshotLive := h.poller.GetSnapshotLiveURL(p.ID) != ""
 	return models.PrinterWithStatus{
-		Config:                  p,
-		CameraRestartConfigured: h.cameraRestartConfigured(p.ID),
-		Status:                  statuses[p.ID],
-		HasCamera:               h.hasCameraAssigned(p.ID),
-		DisplayName:             h.poller.GetDisplayName(p.ID),
-		HasWebcam:               hasSnapshotLive || h.poller.GetWebcamURL(p.ID) != "",
-		HasSnapshotLive:         hasSnapshotLive,
+		Config:          p,
+		Status:          statuses[p.ID],
+		HasCamera:       h.hasCameraAssigned(p.ID),
+		DisplayName:     h.poller.GetDisplayName(p.ID),
+		HasWebcam:       hasSnapshotLive || h.poller.GetWebcamURL(p.ID) != "",
+		HasSnapshotLive: hasSnapshotLive,
 	}
 }
 
@@ -327,10 +320,6 @@ func (h *Handler) handlePrinterByID(w http.ResponseWriter, r *http.Request) {
 			h.uploadFile(w, r, id)
 		case "control":
 			h.controlPrint(w, r, id)
-		case "camera-restart-status":
-			h.cameraRestartStatus(w, r, id)
-		case "camera-restart":
-			h.restartCamera(w, r, id)
 		case "hide":
 			h.hidePrinter(w, r, id)
 		case "maintenance":
@@ -1011,12 +1000,7 @@ func (h *Handler) handleCameras(w http.ResponseWriter, r *http.Request) {
 			jsonError(w, err.Error(), http.StatusBadRequest)
 			return
 		}
-		creds, err := cameraCredentials(req, nil)
-		if err != nil {
-			jsonError(w, err.Error(), http.StatusBadRequest)
-			return
-		}
-		id, err := h.db.CreateCamera(req.URL, req.Name, req.PrinterID, creds)
+		id, err := h.db.CreateCamera(req.URL, req.Name, req.PrinterID)
 		if err != nil {
 			jsonError(w, "failed to create camera", http.StatusInternalServerError)
 			return
@@ -1033,12 +1017,9 @@ func (h *Handler) handleCameras(w http.ResponseWriter, r *http.Request) {
 }
 
 type cameraRequest struct {
-	URL                     string `json:"url"`
-	Name                    string `json:"name"`
-	PrinterID               *int64 `json:"printer_id"`
-	PrusaCameraToken        string `json:"prusa_camera_token"`
-	PrusaConnectAccessToken string `json:"prusa_connect_access_token"`
-	ClearPrusaConnect       bool   `json:"clear_prusa_connect"`
+	URL       string `json:"url"`
+	Name      string `json:"name"`
+	PrinterID *int64 `json:"printer_id"`
 }
 
 func (h *Handler) handleCameraByID(w http.ResponseWriter, r *http.Request) {
@@ -1071,12 +1052,7 @@ func (h *Handler) handleCameraByID(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		existing, _ := h.db.GetCamera(id)
-		creds, err := cameraCredentials(req, existing)
-		if err != nil {
-			jsonError(w, err.Error(), http.StatusBadRequest)
-			return
-		}
-		if err := h.db.UpdateCamera(id, req.URL, req.Name, req.PrinterID, creds); err != nil {
+		if err := h.db.UpdateCamera(id, req.URL, req.Name, req.PrinterID); err != nil {
 			dbFail(w, err, "failed to update camera")
 			return
 		}
@@ -1431,11 +1407,9 @@ type configExportSmartPlug struct {
 }
 
 type configExportCamera struct {
-	PrinterIndex            *int   `yaml:"printer_index,omitempty"`
-	URL                     string `yaml:"url"`
-	Name                    string `yaml:"name,omitempty"`
-	PrusaCameraToken        string `yaml:"prusa_camera_token,omitempty"`
-	PrusaConnectAccessToken string `yaml:"prusa_connect_access_token,omitempty"`
+	PrinterIndex *int   `yaml:"printer_index,omitempty"`
+	URL          string `yaml:"url"`
+	Name         string `yaml:"name,omitempty"`
 }
 
 // configExportIngestTarget is a slicer print-host target - see
@@ -1533,10 +1507,9 @@ func (h *Handler) handleConfigExport(w http.ResponseWriter, r *http.Request) {
 		export.Cameras = make([]configExportCamera, len(cams))
 		for i, c := range cams {
 			export.Cameras[i] = configExportCamera{
-				PrinterIndex:     printerIndexPtr(c.PrinterID, printerIndex),
-				URL:              c.URL,
-				PrusaCameraToken: c.PrusaCameraToken, PrusaConnectAccessToken: c.PrusaConnectAccessToken,
-				Name: c.Name,
+				PrinterIndex: printerIndexPtr(c.PrinterID, printerIndex),
+				URL:          c.URL,
+				Name:         c.Name,
 			}
 		}
 	}
@@ -1720,7 +1693,7 @@ func (h *Handler) handleConfigImport(w http.ResponseWriter, r *http.Request) {
 			skipped = append(skipped, fmt.Sprintf("camera %q: %v", c.Name, err))
 			continue
 		}
-		if _, err := h.db.CreateCamera(c.URL, c.Name, resolvePrinterID(c.PrinterIndex), models.PrusaCameraCredentials{CameraToken: c.PrusaCameraToken, AccessToken: c.PrusaConnectAccessToken}); err != nil {
+		if _, err := h.db.CreateCamera(c.URL, c.Name, resolvePrinterID(c.PrinterIndex)); err != nil {
 			skipped = append(skipped, fmt.Sprintf("camera %q: %v", c.Name, err))
 		} else {
 			camerasAdded++
@@ -1774,11 +1747,9 @@ func (h *Handler) handleWebcamProxy(w http.ResponseWriter, r *http.Request) {
 
 	webcamURL := ""
 	usingCamera := false
-	var observeFrame func()
 	if cam, err := h.db.GetCameraForPrinter(id); err == nil {
-		observeFrame = h.cameraObserver(*cam)
 		if camera.IsRTSP(cam.URL) {
-			h.serveRTSP(w, r, cam.URL, false, observeFrame)
+			h.serveRTSP(w, r, cam.URL, false)
 			return
 		}
 		webcamURL = strings.TrimRight(cam.URL, "/") + "/stream"
@@ -1827,7 +1798,7 @@ func (h *Handler) handleWebcamProxy(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "camera stream unavailable", http.StatusBadGateway)
 		return
 	}
-	if err := relayCameraStream(r.Context(), w, resp.Body, resp.Header.Get("Content-Type"), cameraStallTimeout, observeFrame); err != nil && r.Context().Err() == nil {
+	if err := relayCameraStream(r.Context(), w, resp.Body, resp.Header.Get("Content-Type"), cameraStallTimeout); err != nil && r.Context().Err() == nil {
 		slog.Debug("Camera stream ended; browser will reconnect", "printer", id, "reason", err)
 	}
 }
@@ -1842,11 +1813,9 @@ func (h *Handler) handleSnapshotProxy(w http.ResponseWriter, r *http.Request) {
 
 	snapshotURL := ""
 	usingCamera := false
-	var observeFrame func()
 	if cam, err := h.db.GetCameraForPrinter(id); err == nil {
-		observeFrame = h.cameraObserver(*cam)
 		if camera.IsRTSP(cam.URL) {
-			h.serveRTSP(w, r, cam.URL, true, observeFrame)
+			h.serveRTSP(w, r, cam.URL, true)
 			return
 		}
 		snapshotURL = strings.TrimRight(cam.URL, "/") + "/snapshot"
@@ -1899,9 +1868,6 @@ func (h *Handler) handleSnapshotProxy(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "failed to read camera snapshot", http.StatusBadGateway)
 			return
 		}
-		if observeFrame != nil {
-			observeFrame()
-		}
 		w.Header().Set("Content-Type", "image/jpeg")
 		w.Header().Set("Cache-Control", "no-store")
 		w.Write(frame)
@@ -1910,10 +1876,7 @@ func (h *Handler) handleSnapshotProxy(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", safeImageType(resp.Header.Get("Content-Type")))
 	w.Header().Set("Cache-Control", "no-cache, no-store")
 	w.WriteHeader(resp.StatusCode)
-	n, copyErr := io.Copy(w, resp.Body)
-	if observeFrame != nil && copyErr == nil && n > 4 && resp.StatusCode == http.StatusOK && strings.HasPrefix(resp.Header.Get("Content-Type"), "image/") {
-		observeFrame()
-	}
+	io.Copy(w, resp.Body)
 }
 
 func (h *Handler) handleThumbnailProxy(w http.ResponseWriter, r *http.Request) {

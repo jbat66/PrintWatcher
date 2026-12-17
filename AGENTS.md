@@ -13,3 +13,9 @@
 - `Build and Publish Test` publishes GHCR `test` and the exact version image, then creates a GitHub prerelease. It must never move GHCR `latest` or mark a test release as the latest stable GitHub release.
 - Stable publishing skips `Test release:` tags even if their commits are later merged into main.
 - Verify the test workflow, published test/version image revision and version, prerelease, and unchanged stable `latest` before reporting completion. See `.github/TEST_RELEASES.md`.
+
+## Settings-menu test channel
+
+- On `codex/testmenu`, publish only `ghcr.io/jbat66/printwatcher:testmenu` and the exact date-based version tag using `testmenu.yaml`. Never change `latest` or the existing camera test channel.
+- Create the requested annotated `testmenu` Git tag for the initial preview, alongside the matching annotated version tag. Both annotations start with `Test release:`. Do not move or reuse either Git tag.
+- Push the branch and both initial tags atomically. Later preview updates use new date-based version tags, while the Docker `:testmenu` tag follows the branch.

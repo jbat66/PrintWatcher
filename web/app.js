@@ -1206,8 +1206,9 @@ document.querySelectorAll('.notify-customize').forEach(el => {
     el.innerHTML = notifyCustomizeHTML(el.dataset.type);
 });
 
-function openSettings() {
-    fetch('/api/settings').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(settings => {
+function loadSettingsForm(isCurrent = () => true) {
+    return fetch('/api/settings').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(settings => {
+        if (!isCurrent()) return;
         document.getElementById('setting-snapshot-interval').value = settings.snapshot_interval || '10';
         document.getElementById('setting-hide-webcam').checked = settings.hide_webcam_when_unreachable === '1';
         document.getElementById('setting-poll-interval').value = settings.poll_interval || '';
@@ -1251,10 +1252,10 @@ function openSettings() {
         loadSmartPlugs();
         loadCameras();
         loadIngestKeys();
-        document.getElementById('settings-modal').classList.add('active');
+
     }).catch(() => {
         // Opening with the form's HTML defaults would let a Save overwrite the real config.
-        alert('Failed to load settings.');
+        throw new Error('Failed to load settings.');
     });
 }
 
@@ -2156,6 +2157,7 @@ async function saveSettings(e) {
     const pollVal = document.getElementById('setting-poll-interval').value;
     if (pollVal) settings.poll_interval = pollVal;
     if (!await putSettings(settings)) return;
+    settingsPageSaved();
     snapshotInterval = parseInt(settings.snapshot_interval) || 10;
     restartSnapshotTimer();
     hideWebcamWhenUnreachable = settings.hide_webcam_when_unreachable === '1';
@@ -2188,6 +2190,7 @@ async function saveNotificationSettings(e) {
         settings[`notify_${t}_high_priority`] = document.getElementById(`setting-notify-${t}-high-priority`).checked ? '1' : '0';
     });
     if (!await putSettings(settings)) return;
+    settingsPageSaved();
     closeModal();
 }
 
@@ -2219,6 +2222,7 @@ async function putMQTTSettings() {
 async function saveMQTTSettings(e) {
     e.preventDefault();
     if (!await putMQTTSettings()) return;
+    settingsPageSaved();
     closeModal();
 }
 
@@ -2229,6 +2233,7 @@ function generateStatusAPIKey() {
 async function saveStatusAPISettings(e) {
     e.preventDefault();
     if (!await putSettings({status_api_key: document.getElementById('setting-status-api-key').value.trim()})) return;
+    settingsPageSaved();
     closeModal();
 }
 

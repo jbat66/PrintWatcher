@@ -49,12 +49,304 @@
             </div>
         </header>
 
+        <div id="dashboard">
         <div class="connection-banner" id="connection-banner" style="display:none">
             <span class="banner-dot"></span>
             <span id="banner-text">Connection lost — reconnecting...</span>
         </div>
 
         <div id="printer-list"></div>
+        </div>
+        <main id="settings-page" class="settings-page" hidden>
+            <nav class="settings-breadcrumb" aria-label="Breadcrumb"><a href="#/">Dashboard</a><span aria-hidden="true">›</span><span aria-current="page">Settings</span></nav>
+            <div class="settings-layout">
+                <nav class="settings-nav" aria-label="Settings sections">
+                    <a class="settings-tab" href="#/settings/printers" data-settings-tab="printers">Printers</a>
+                    <a class="settings-tab" href="#/settings/devices" data-settings-tab="devices">Plugs & Cameras</a>
+                    <a class="settings-tab" href="#/settings/general" data-settings-tab="general">General</a>
+                    <a class="settings-tab" href="#/settings/notifications" data-settings-tab="notifications">Notifications</a>
+                    <a class="settings-tab" href="#/settings/integrations" data-settings-tab="integrations">Integrations</a>
+                    <a class="settings-tab" href="#/settings/account" data-settings-tab="account">Account & Backup</a>
+                </nav>
+                <div class="settings-content">
+                    <h2 id="settings-heading" tabindex="-1">Printers</h2>
+                    <div id="settings-load-status" role="status"></div>
+                    <button id="settings-retry" class="btn" onclick="reloadSettingsPage()" hidden>Retry loading settings</button>
+                    <div id="settings-panels" hidden>
+                    <section id="settings-panel-printers" data-settings-panel="printers" aria-label="Printers" hidden>
+            <div class="settings-section">
+                <h3>Printers</h3>
+                <div id="settings-printer-list"></div>
+                <button class="btn btn-primary" onclick="closeModal();openAddModal()" style="margin-top:0.75rem">+ Add printer</button>
+            </div>
+                    </section>
+                    <section id="settings-panel-devices" data-settings-panel="devices" aria-label="Plugs &amp; Cameras" hidden>
+            <div class="settings-section">
+                <h3>Smart plugs (Tasmota)</h3>
+                <div class="form-hint">Talk directly to a Tasmota device, independent of any auto-detected plugins. Add a plug, then assign it to any printer.</div>
+                <div id="settings-smartplug-list" style="margin-top:0.5rem"></div>
+                <button class="btn btn-primary" onclick="closeModal();openAddSmartPlugModal()" style="margin-top:0.75rem">+ Add plug</button>
+            </div>
+            <div class="settings-section">
+                <h3>CAMERAS (HTTP OR RTSP)</h3>
+                <div class="form-hint">HTTP camera or RTSP stream, independent of printer type. Add one, then assign it to any printer.</div>
+                <div id="settings-camera-list" style="margin-top:0.5rem"></div>
+                <button class="btn btn-primary" onclick="closeModal();openAddCameraModal()" style="margin-top:0.75rem">+ Add camera</button>
+            </div>
+            <div class="settings-section">
+                <h3>Slicer print targets</h3>
+                <div class="form-hint">Lets PrusaSlicer/OrcaSlicer send files to a selected PrusaLink or Snapmaker U1/Klipper printer through PrintWatcher. Use the PrusaLink host type in the slicer for either printer type. Upload relays when online; Upload and Print can power on the printer first.</div>
+                <div id="settings-ingestkey-list" style="margin-top:0.5rem"></div>
+                <button class="btn btn-primary" onclick="closeModal();openAddIngestKeyModal()" style="margin-top:0.75rem">+ Add print target</button>
+            </div>
+                    </section>
+                    <section id="settings-panel-general" data-settings-panel="general" aria-label="General" hidden>
+            <div class="settings-section">
+                <h3>General</h3>
+                <form onsubmit="saveSettings(event)">
+                    <div class="form-group">
+                        <label for="setting-snapshot-interval">Snapshot refresh interval (seconds)</label>
+                        <input type="number" id="setting-snapshot-interval" value="10" min="3" max="300">
+                        <div class="form-hint">How often webcam snapshots refresh. Lower values use more bandwidth.</div>
+                    </div>
+                    <div class="form-group">
+                        <label style="display:flex;align-items:center;gap:0.5rem;font-weight:normal">
+                            <input type="checkbox" id="setting-hide-webcam" style="width:auto">
+                            Hide camera/thumbnail section when a printer is unreachable
+                        </label>
+                        <div class="form-hint">Removes the image box and SNAP/LIVE/PLATE buttons from a card only while that printer is offline/disconnected - normal otherwise. Applies to all printers.</div>
+                    </div>
+                    <div class="form-group">
+                        <label for="setting-poll-interval">Poll interval (seconds)</label>
+                        <input type="number" id="setting-poll-interval" value="" min="3" max="60" placeholder="Per-printer default">
+                        <div class="form-hint">Global override for how often printers are polled. Leave empty to use per-printer settings.</div>
+                    </div>
+                    <div class="form-group">
+                        <label for="setting-history-retention">Print history retention (days)</label>
+                        <input type="number" id="setting-history-retention" value="" min="0" max="3650" placeholder="0 = keep forever">
+                        <div class="form-hint">Entries older than this are pruned the next time a print completes. 0 keeps everything.</div>
+                    </div>
+                    <div class="form-group">
+                        <label for="setting-print-control-timeout">Print control timeout (seconds)</label>
+                        <input type="number" id="setting-print-control-timeout" value="15" min="5" max="60">
+                        <div class="form-hint">After clicking Print/Pause/Resume/Cancel, how long to wait for the printer to actually confirm the new state before giving up and falling back to the next regular poll. Longer covers a slow reheat-before-resume; shorter keeps the button responsive.</div>
+                    </div>
+                    <div class="form-group">
+                        <label for="setting-prusalink-ping-interval">PrusaLink keepalive ping interval (seconds)</label>
+                        <input type="number" id="setting-prusalink-ping-interval" value="" min="0" max="60" placeholder="0 = disabled">
+                        <div class="form-hint">Pings each PrusaLink printer's IP over ICMP on this interval, to stop its wifi interface from dropping off the network when idle. 0 disables.</div>
+                    </div>
+                    <div class="form-group">
+                        <label for="setting-auto-off-idle">Auto-off after idle (minutes)</label>
+                        <input type="number" id="setting-auto-off-idle" value="" min="0" max="1440" placeholder="0 = disabled, per-printer default">
+                        <div class="form-hint">Global override for how long a printer with an assigned smart plug can sit idle before its power is cut. Leave empty to use per-printer settings. Only applies to printers with a directly-assigned smart plug.</div>
+                    </div>
+                    <div class="form-group">
+                        <label for="setting-auto-off-cooldown">Auto-off cooldown temp (°C)</label>
+                        <input type="number" id="setting-auto-off-cooldown" value="40" min="10" max="100">
+                        <div class="form-hint">Power isn't cut until hotend and bed both drop below this temperature, even after the idle timeout elapses.</div>
+                    </div>
+                    <div class="form-group">
+                        <label for="setting-thermal-max-bed">Thermal runaway: max bed temp (°C)</label>
+                        <input type="number" id="setting-thermal-max-bed" value="" min="0" max="150" placeholder="0 = disabled, per-printer default">
+                        <div class="form-hint">Cuts power to a printer's assigned smart plug if actual bed temp exceeds this. Second layer on top of firmware protection, not a replacement for it. Only applies to printers with a directly-assigned smart plug.</div>
+                    </div>
+                    <div class="form-group">
+                        <label for="setting-thermal-max-extruder">Thermal runaway: max extruder temp (°C)</label>
+                        <input type="number" id="setting-thermal-max-extruder" value="" min="0" max="350" placeholder="0 = disabled, per-printer default">
+                        <div class="form-hint">Same as above, for the hotend.</div>
+                    </div>
+                    <div class="form-group">
+                        <label style="display:flex;align-items:center;gap:0.5rem;font-weight:normal">
+                            <input type="checkbox" id="setting-debug-logging" style="width:auto">
+                            Enable debug logging
+                        </label>
+                        <div class="form-hint">Verbose tracing for polling, MQTT, smart plugs, and API requests - view with <code>docker logs -f printwatcher</code>. Takes effect immediately, no restart needed. Leave off unless actively troubleshooting.</div>
+                    </div>
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-primary">Save</button>
+                    </div>
+                </form>
+            </div>
+                    </section>
+                    <section id="settings-panel-notifications" data-settings-panel="notifications" aria-label="Notifications" hidden>
+            <div class="settings-section">
+                <h3>Notifications (Pushover)</h3>
+                <form onsubmit="saveNotificationSettings(event)">
+                    <div class="form-group">
+                        <label for="setting-pushover-user-key">Pushover user key</label>
+                        <input type="text" id="setting-pushover-user-key" placeholder="e.g. u1a2b3c4d5e6f7g8h9">
+                    </div>
+                    <div class="form-group">
+                        <label for="setting-pushover-app-token">Pushover app token</label>
+                        <input type="text" id="setting-pushover-app-token" placeholder="e.g. a1b2c3d4e5f6g7h8i9">
+                    </div>
+                    <div class="form-group">
+                        <label style="display:flex;align-items:center;gap:0.5rem;font-weight:normal">
+                            <input type="checkbox" id="setting-notify-start" style="width:auto">
+                            Print started
+                        </label>
+                        <div class="notify-customize" data-type="start"></div>
+                    </div>
+                    <div class="form-group">
+                        <label style="display:flex;align-items:center;gap:0.5rem;font-weight:normal">
+                            <input type="checkbox" id="setting-notify-complete" style="width:auto">
+                            Print complete
+                        </label>
+                        <div class="notify-customize" data-type="complete"></div>
+                    </div>
+                    <div class="form-group">
+                        <label style="display:flex;align-items:center;gap:0.5rem;font-weight:normal">
+                            <input type="checkbox" id="setting-notify-failed" style="width:auto">
+                            Print failed
+                        </label>
+                        <div class="notify-customize" data-type="failed"></div>
+                    </div>
+                    <div class="form-group">
+                        <label style="display:flex;align-items:center;gap:0.5rem;font-weight:normal">
+                            <input type="checkbox" id="setting-notify-error" style="width:auto">
+                            Printer error (thermal runaway, attention, etc)
+                        </label>
+                        <div class="notify-customize" data-type="error"></div>
+                    </div>
+                    <div class="form-group">
+                        <label style="display:flex;align-items:center;gap:0.5rem;font-weight:normal">
+                            <input type="checkbox" id="setting-notify-checkpoint1-enabled" style="width:auto">
+                            Checkpoint 1 at
+                            <input type="number" id="setting-notify-checkpoint1-percent" value="5" min="1" max="100" style="width:4rem">
+                            %
+                        </label>
+                        <div class="notify-customize" data-type="checkpoint1"></div>
+                    </div>
+                    <div class="form-group">
+                        <label style="display:flex;align-items:center;gap:0.5rem;font-weight:normal">
+                            <input type="checkbox" id="setting-notify-checkpoint2-enabled" style="width:auto">
+                            Checkpoint 2 at
+                            <input type="number" id="setting-notify-checkpoint2-percent" value="50" min="1" max="100" style="width:4rem">
+                            %
+                        </label>
+                        <div class="notify-customize" data-type="checkpoint2"></div>
+                    </div>
+                    <div class="form-hint">Checkpoint and print-complete/failed notifications include a live webcam snapshot when a camera's assigned, otherwise the plate thumbnail.</div>
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-primary">Save</button>
+                        <button type="button" class="btn" onclick="sendTestNotification()">Send test notification</button>
+                    </div>
+                    <div id="notify-test-result" class="form-hint"></div>
+                </form>
+            </div>
+                    </section>
+                    <section id="settings-panel-integrations" data-settings-panel="integrations" aria-label="Integrations" hidden>
+            <div class="settings-section">
+                <h3>MQTT Broker</h3>
+                <form onsubmit="saveMQTTSettings(event)">
+                    <div class="form-group">
+                        <label for="setting-mqtt-broker-url">Broker host:port</label>
+                        <input type="text" id="setting-mqtt-broker-url" placeholder="192.168.1.10:1883">
+                        <div class="form-hint">Only needed if you assign a smart plug to MQTT mode below.</div>
+                    </div>
+                    <div class="form-group">
+                        <label style="display:flex;align-items:center;gap:0.5rem;font-weight:normal">
+                            <input type="checkbox" id="setting-mqtt-tls" style="width:auto">
+                            Use TLS
+                        </label>
+                    </div>
+                    <div class="form-group">
+                        <label for="setting-mqtt-username">Username</label>
+                        <input type="text" id="setting-mqtt-username" placeholder="optional">
+                    </div>
+                    <div class="form-group">
+                        <label for="setting-mqtt-password">Password</label>
+                        <input type="password" id="setting-mqtt-password" placeholder="optional">
+                    </div>
+                    <div class="form-group">
+                        <label style="display:flex;align-items:center;gap:0.5rem;font-weight:normal">
+                            <input type="checkbox" id="setting-mqtt-publish-enabled" style="width:auto">
+                            Publish printer state
+                        </label>
+                        <div class="form-hint">Publishes each printer's full status (state, progress, temps, job) as a retained MQTT message on every poll tick.</div>
+                    </div>
+                    <div class="form-group">
+                        <label for="setting-mqtt-publish-topic">Publish topic</label>
+                        <input type="text" id="setting-mqtt-publish-topic" placeholder="printwatcher/printer/{id}/state">
+                        <div class="form-hint">Use <code>{id}</code> and <code>{name}</code> as placeholders.</div>
+                    </div>
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-primary">Save</button>
+                        <button type="button" class="btn" onclick="sendMQTTTest()">Test connection</button>
+                        <button type="button" class="btn" onclick="saveAndTestMQTT()">Save and test</button>
+                    </div>
+                    <div id="mqtt-test-result" class="form-hint"></div>
+                </form>
+            </div>
+            <div class="settings-section">
+                <h3>Dashboard status API</h3>
+                <form onsubmit="saveStatusAPISettings(event)">
+                    <div class="form-group">
+                        <label for="setting-status-api-key">API key</label>
+                        <div style="display:flex;gap:0.5rem">
+                            <input type="text" id="setting-status-api-key" placeholder="leave blank to disable" style="flex:1">
+                            <button type="button" class="btn" onclick="generateStatusAPIKey()">Generate</button>
+                        </div>
+                        <div class="form-hint">Used by external dashboards (e.g. Homepage) to read <code>GET /api/status</code>. Send it as the <code>X-Api-Key</code> header.</div>
+                    </div>
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-primary">Save</button>
+                    </div>
+                </form>
+            </div>
+                    </section>
+                    <section id="settings-panel-account" data-settings-panel="account" aria-label="Account &amp; Backup" hidden>
+            <div class="settings-section">
+                <h3>Your account</h3>
+                <form onsubmit="changePassword(event)">
+                    <div class="form-group">
+                        <label for="current-password">Current password</label>
+                        <input type="password" id="current-password" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="new-password">New password</label>
+                        <input type="password" id="new-password" required minlength="8">
+                    </div>
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-primary">Change password</button>
+                    </div>
+                </form>
+            </div>
+            <div class="settings-section">
+                <h3>Users</h3>
+                <div id="settings-user-list"></div>
+                <form onsubmit="addUser(event)" style="margin-top:0.75rem">
+                    <div class="form-group" style="display:flex;gap:0.5rem;align-items:flex-end">
+                        <div style="flex:1">
+                            <label for="new-user-username">Username</label>
+                            <input type="text" id="new-user-username" required>
+                        </div>
+                        <div style="flex:1">
+                            <label for="new-user-password">Password</label>
+                            <input type="password" id="new-user-password" required minlength="8">
+                        </div>
+                        <button type="submit" class="btn btn-primary">+ Add</button>
+                    </div>
+                </form>
+            </div>
+            <div class="settings-section">
+                <h3>Backup</h3>
+                <div class="form-group">
+                    <div class="form-hint">Export or import your printer configuration and settings as YAML.</div>
+                </div>
+                <div class="form-actions" style="justify-content: flex-start; gap: 0.5rem;">
+                    <button class="btn" onclick="exportConfig()">Export YAML</button>
+                    <button class="btn" onclick="document.getElementById('import-file').click()">Import YAML</button>
+                    <input type="file" id="import-file" accept=".yaml,.yml" style="display:none" onchange="importConfig(this)">
+                </div>
+            </div>
+                    </section>
+                    </div>
+                    <div id="settings-save-status" role="status" aria-live="polite"></div>
+                </div>
+            </div>
+        </main>
     </div>
 
     <!-- Add/Edit Printer Modal -->
@@ -361,282 +653,8 @@
         </div>
     </div>
 
-    <!-- Settings Modal -->
-    <div class="modal-overlay" id="settings-modal">
-        <div class="modal modal-wide">
-            <h2>Settings</h2>
-
-            <div class="settings-section">
-                <h3>Printers</h3>
-                <div id="settings-printer-list"></div>
-                <button class="btn btn-primary" onclick="closeModal();openAddModal()" style="margin-top:0.75rem">+ Add printer</button>
-            </div>
-
-            <div class="settings-section">
-                <h3>Smart plugs (Tasmota)</h3>
-                <div class="form-hint">Talk directly to a Tasmota device, independent of any auto-detected plugins. Add a plug, then assign it to any printer.</div>
-                <div id="settings-smartplug-list" style="margin-top:0.5rem"></div>
-                <button class="btn btn-primary" onclick="closeModal();openAddSmartPlugModal()" style="margin-top:0.75rem">+ Add plug</button>
-            </div>
-
-            <div class="settings-section">
-                <h3>CAMERAS (HTTP OR RTSP)</h3>
-                <div class="form-hint">HTTP camera or RTSP stream, independent of printer type. Add one, then assign it to any printer.</div>
-                <div id="settings-camera-list" style="margin-top:0.5rem"></div>
-                <button class="btn btn-primary" onclick="closeModal();openAddCameraModal()" style="margin-top:0.75rem">+ Add camera</button>
-            </div>
-
-            <div class="settings-section">
-                <h3>Slicer print targets</h3>
-                <div class="form-hint">Lets PrusaSlicer/OrcaSlicer send files to a selected PrusaLink or Snapmaker U1/Klipper printer through PrintWatcher. Use the PrusaLink host type in the slicer for either printer type. Upload relays when online; Upload and Print can power on the printer first.</div>
-                <div id="settings-ingestkey-list" style="margin-top:0.5rem"></div>
-                <button class="btn btn-primary" onclick="closeModal();openAddIngestKeyModal()" style="margin-top:0.75rem">+ Add print target</button>
-            </div>
-
-            <div class="settings-section">
-                <h3>General</h3>
-                <form onsubmit="saveSettings(event)">
-                    <div class="form-group">
-                        <label for="setting-snapshot-interval">Snapshot refresh interval (seconds)</label>
-                        <input type="number" id="setting-snapshot-interval" value="10" min="3" max="300">
-                        <div class="form-hint">How often webcam snapshots refresh. Lower values use more bandwidth.</div>
-                    </div>
-                    <div class="form-group">
-                        <label style="display:flex;align-items:center;gap:0.5rem;font-weight:normal">
-                            <input type="checkbox" id="setting-hide-webcam" style="width:auto">
-                            Hide camera/thumbnail section when a printer is unreachable
-                        </label>
-                        <div class="form-hint">Removes the image box and SNAP/LIVE/PLATE buttons from a card only while that printer is offline/disconnected - normal otherwise. Applies to all printers.</div>
-                    </div>
-                    <div class="form-group">
-                        <label for="setting-poll-interval">Poll interval (seconds)</label>
-                        <input type="number" id="setting-poll-interval" value="" min="3" max="60" placeholder="Per-printer default">
-                        <div class="form-hint">Global override for how often printers are polled. Leave empty to use per-printer settings.</div>
-                    </div>
-                    <div class="form-group">
-                        <label for="setting-history-retention">Print history retention (days)</label>
-                        <input type="number" id="setting-history-retention" value="" min="0" max="3650" placeholder="0 = keep forever">
-                        <div class="form-hint">Entries older than this are pruned the next time a print completes. 0 keeps everything.</div>
-                    </div>
-                    <div class="form-group">
-                        <label for="setting-print-control-timeout">Print control timeout (seconds)</label>
-                        <input type="number" id="setting-print-control-timeout" value="15" min="5" max="60">
-                        <div class="form-hint">After clicking Print/Pause/Resume/Cancel, how long to wait for the printer to actually confirm the new state before giving up and falling back to the next regular poll. Longer covers a slow reheat-before-resume; shorter keeps the button responsive.</div>
-                    </div>
-                    <div class="form-group">
-                        <label for="setting-prusalink-ping-interval">PrusaLink keepalive ping interval (seconds)</label>
-                        <input type="number" id="setting-prusalink-ping-interval" value="" min="0" max="60" placeholder="0 = disabled">
-                        <div class="form-hint">Pings each PrusaLink printer's IP over ICMP on this interval, to stop its wifi interface from dropping off the network when idle. 0 disables.</div>
-                    </div>
-                    <div class="form-group">
-                        <label for="setting-auto-off-idle">Auto-off after idle (minutes)</label>
-                        <input type="number" id="setting-auto-off-idle" value="" min="0" max="1440" placeholder="0 = disabled, per-printer default">
-                        <div class="form-hint">Global override for how long a printer with an assigned smart plug can sit idle before its power is cut. Leave empty to use per-printer settings. Only applies to printers with a directly-assigned smart plug.</div>
-                    </div>
-                    <div class="form-group">
-                        <label for="setting-auto-off-cooldown">Auto-off cooldown temp (°C)</label>
-                        <input type="number" id="setting-auto-off-cooldown" value="40" min="10" max="100">
-                        <div class="form-hint">Power isn't cut until hotend and bed both drop below this temperature, even after the idle timeout elapses.</div>
-                    </div>
-                    <div class="form-group">
-                        <label for="setting-thermal-max-bed">Thermal runaway: max bed temp (°C)</label>
-                        <input type="number" id="setting-thermal-max-bed" value="" min="0" max="150" placeholder="0 = disabled, per-printer default">
-                        <div class="form-hint">Cuts power to a printer's assigned smart plug if actual bed temp exceeds this. Second layer on top of firmware protection, not a replacement for it. Only applies to printers with a directly-assigned smart plug.</div>
-                    </div>
-                    <div class="form-group">
-                        <label for="setting-thermal-max-extruder">Thermal runaway: max extruder temp (°C)</label>
-                        <input type="number" id="setting-thermal-max-extruder" value="" min="0" max="350" placeholder="0 = disabled, per-printer default">
-                        <div class="form-hint">Same as above, for the hotend.</div>
-                    </div>
-                    <div class="form-group">
-                        <label style="display:flex;align-items:center;gap:0.5rem;font-weight:normal">
-                            <input type="checkbox" id="setting-debug-logging" style="width:auto">
-                            Enable debug logging
-                        </label>
-                        <div class="form-hint">Verbose tracing for polling, MQTT, smart plugs, and API requests - view with <code>docker logs -f printwatcher</code>. Takes effect immediately, no restart needed. Leave off unless actively troubleshooting.</div>
-                    </div>
-                    <div class="form-actions">
-                        <button type="submit" class="btn btn-primary">Save</button>
-                    </div>
-                </form>
-            </div>
-
-            <div class="settings-section">
-                <h3>Notifications (Pushover)</h3>
-                <form onsubmit="saveNotificationSettings(event)">
-                    <div class="form-group">
-                        <label for="setting-pushover-user-key">Pushover user key</label>
-                        <input type="text" id="setting-pushover-user-key" placeholder="e.g. u1a2b3c4d5e6f7g8h9">
-                    </div>
-                    <div class="form-group">
-                        <label for="setting-pushover-app-token">Pushover app token</label>
-                        <input type="text" id="setting-pushover-app-token" placeholder="e.g. a1b2c3d4e5f6g7h8i9">
-                    </div>
-                    <div class="form-group">
-                        <label style="display:flex;align-items:center;gap:0.5rem;font-weight:normal">
-                            <input type="checkbox" id="setting-notify-start" style="width:auto">
-                            Print started
-                        </label>
-                        <div class="notify-customize" data-type="start"></div>
-                    </div>
-                    <div class="form-group">
-                        <label style="display:flex;align-items:center;gap:0.5rem;font-weight:normal">
-                            <input type="checkbox" id="setting-notify-complete" style="width:auto">
-                            Print complete
-                        </label>
-                        <div class="notify-customize" data-type="complete"></div>
-                    </div>
-                    <div class="form-group">
-                        <label style="display:flex;align-items:center;gap:0.5rem;font-weight:normal">
-                            <input type="checkbox" id="setting-notify-failed" style="width:auto">
-                            Print failed
-                        </label>
-                        <div class="notify-customize" data-type="failed"></div>
-                    </div>
-                    <div class="form-group">
-                        <label style="display:flex;align-items:center;gap:0.5rem;font-weight:normal">
-                            <input type="checkbox" id="setting-notify-error" style="width:auto">
-                            Printer error (thermal runaway, attention, etc)
-                        </label>
-                        <div class="notify-customize" data-type="error"></div>
-                    </div>
-                    <div class="form-group">
-                        <label style="display:flex;align-items:center;gap:0.5rem;font-weight:normal">
-                            <input type="checkbox" id="setting-notify-checkpoint1-enabled" style="width:auto">
-                            Checkpoint 1 at
-                            <input type="number" id="setting-notify-checkpoint1-percent" value="5" min="1" max="100" style="width:4rem">
-                            %
-                        </label>
-                        <div class="notify-customize" data-type="checkpoint1"></div>
-                    </div>
-                    <div class="form-group">
-                        <label style="display:flex;align-items:center;gap:0.5rem;font-weight:normal">
-                            <input type="checkbox" id="setting-notify-checkpoint2-enabled" style="width:auto">
-                            Checkpoint 2 at
-                            <input type="number" id="setting-notify-checkpoint2-percent" value="50" min="1" max="100" style="width:4rem">
-                            %
-                        </label>
-                        <div class="notify-customize" data-type="checkpoint2"></div>
-                    </div>
-                    <div class="form-hint">Checkpoint and print-complete/failed notifications include a live webcam snapshot when a camera's assigned, otherwise the plate thumbnail.</div>
-                    <div class="form-actions">
-                        <button type="submit" class="btn btn-primary">Save</button>
-                        <button type="button" class="btn" onclick="sendTestNotification()">Send test notification</button>
-                    </div>
-                    <div id="notify-test-result" class="form-hint"></div>
-                </form>
-            </div>
-
-            <div class="settings-section">
-                <h3>MQTT Broker</h3>
-                <form onsubmit="saveMQTTSettings(event)">
-                    <div class="form-group">
-                        <label for="setting-mqtt-broker-url">Broker host:port</label>
-                        <input type="text" id="setting-mqtt-broker-url" placeholder="192.168.1.10:1883">
-                        <div class="form-hint">Only needed if you assign a smart plug to MQTT mode below.</div>
-                    </div>
-                    <div class="form-group">
-                        <label style="display:flex;align-items:center;gap:0.5rem;font-weight:normal">
-                            <input type="checkbox" id="setting-mqtt-tls" style="width:auto">
-                            Use TLS
-                        </label>
-                    </div>
-                    <div class="form-group">
-                        <label for="setting-mqtt-username">Username</label>
-                        <input type="text" id="setting-mqtt-username" placeholder="optional">
-                    </div>
-                    <div class="form-group">
-                        <label for="setting-mqtt-password">Password</label>
-                        <input type="password" id="setting-mqtt-password" placeholder="optional">
-                    </div>
-                    <div class="form-group">
-                        <label style="display:flex;align-items:center;gap:0.5rem;font-weight:normal">
-                            <input type="checkbox" id="setting-mqtt-publish-enabled" style="width:auto">
-                            Publish printer state
-                        </label>
-                        <div class="form-hint">Publishes each printer's full status (state, progress, temps, job) as a retained MQTT message on every poll tick.</div>
-                    </div>
-                    <div class="form-group">
-                        <label for="setting-mqtt-publish-topic">Publish topic</label>
-                        <input type="text" id="setting-mqtt-publish-topic" placeholder="printwatcher/printer/{id}/state">
-                        <div class="form-hint">Use <code>{id}</code> and <code>{name}</code> as placeholders.</div>
-                    </div>
-                    <div class="form-actions">
-                        <button type="submit" class="btn btn-primary">Save</button>
-                        <button type="button" class="btn" onclick="sendMQTTTest()">Test connection</button>
-                        <button type="button" class="btn" onclick="saveAndTestMQTT()">Save and test</button>
-                    </div>
-                    <div id="mqtt-test-result" class="form-hint"></div>
-                </form>
-            </div>
-
-            <div class="settings-section">
-                <h3>Dashboard status API</h3>
-                <form onsubmit="saveStatusAPISettings(event)">
-                    <div class="form-group">
-                        <label for="setting-status-api-key">API key</label>
-                        <div style="display:flex;gap:0.5rem">
-                            <input type="text" id="setting-status-api-key" placeholder="leave blank to disable" style="flex:1">
-                            <button type="button" class="btn" onclick="generateStatusAPIKey()">Generate</button>
-                        </div>
-                        <div class="form-hint">Used by external dashboards (e.g. Homepage) to read <code>GET /api/status</code>. Send it as the <code>X-Api-Key</code> header.</div>
-                    </div>
-                    <div class="form-actions">
-                        <button type="submit" class="btn btn-primary">Save</button>
-                    </div>
-                </form>
-            </div>
-
-            <div class="settings-section">
-                <h3>Your account</h3>
-                <form onsubmit="changePassword(event)">
-                    <div class="form-group">
-                        <label for="current-password">Current password</label>
-                        <input type="password" id="current-password" required>
-                    </div>
-                    <div class="form-group">
-                        <label for="new-password">New password</label>
-                        <input type="password" id="new-password" required minlength="8">
-                    </div>
-                    <div class="form-actions">
-                        <button type="submit" class="btn btn-primary">Change password</button>
-                    </div>
-                </form>
-            </div>
-
-            <div class="settings-section">
-                <h3>Users</h3>
-                <div id="settings-user-list"></div>
-                <form onsubmit="addUser(event)" style="margin-top:0.75rem">
-                    <div class="form-group" style="display:flex;gap:0.5rem;align-items:flex-end">
-                        <div style="flex:1">
-                            <label for="new-user-username">Username</label>
-                            <input type="text" id="new-user-username" required>
-                        </div>
-                        <div style="flex:1">
-                            <label for="new-user-password">Password</label>
-                            <input type="password" id="new-user-password" required minlength="8">
-                        </div>
-                        <button type="submit" class="btn btn-primary">+ Add</button>
-                    </div>
-                </form>
-            </div>
-
-            <div class="settings-section">
-                <h3>Backup</h3>
-                <div class="form-group">
-                    <div class="form-hint">Export or import your printer configuration and settings as YAML.</div>
-                </div>
-                <div class="form-actions" style="justify-content: flex-start; gap: 0.5rem;">
-                    <button class="btn" onclick="exportConfig()">Export YAML</button>
-                    <button class="btn" onclick="document.getElementById('import-file').click()">Import YAML</button>
-                    <input type="file" id="import-file" accept=".yaml,.yml" style="display:none" onchange="importConfig(this)">
-                </div>
-            </div>
-        </div>
-    </div>
-
     <script src="/live-camera.js"></script>
     <script src="/app.js"></script>
+    <script src="/settings-page.js"></script>
 </body>
 </html>

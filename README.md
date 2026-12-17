@@ -133,6 +133,12 @@ Pushes to `codex/prusa-camera-restart-test` run the browser and Go race tests, b
 
 Each completed test change needs a new date-based `VERSION` and matching annotated tag. Start the tag annotation with `Test release:` and push the branch and tag atomically so the workflow can verify them together. See [test release instructions](.github/TEST_RELEASES.md).
 
+### Settings menu preview
+
+The `codex/testmenu` branch reorganizes the existing settings into a full page with a sidebar and **Dashboard > Settings** breadcrumb. It retains the dashboard gear, all current settings, and the existing edit dialogs. No newer PrintSpy settings or account dropdown are added.
+
+To try it in Unraid, use `ghcr.io/jbat66/printwatcher:testmenu`. Stable `:latest` and the separate camera test `:test` channel are unchanged. See the [preview guide](docs/settings-menu-test.md).
+
 ### Docker Compose
 
 ```yaml

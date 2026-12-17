@@ -1,0 +1,20 @@
+# Settings menu preview
+
+This preview lives on `codex/testmenu`; stable main is unchanged. In Unraid, set Repository to `ghcr.io/jbat66/printwatcher:testmenu` and update the container. The initial preview also has an annotated Git tag named `testmenu` and a matching date-based version tag.
+
+Open Settings with the existing dashboard gear. The breadcrumb **Dashboard > Settings** links back to the dashboard. Browser Back/Forward and direct links such as `#/settings/notifications` work.
+
+The sidebar groups only existing PrintWatcher settings:
+
+- **Printers:** printer list, ordering, maintenance, and existing Add/Edit dialogs.
+- **Plugs & Cameras:** Tasmota plugs, HTTP/RTSP cameras, and slicer print targets.
+- **General:** existing global polling, snapshots, history, power, thermal, and debug settings.
+- **Notifications:** existing Pushover settings, custom messages, checkpoints, and delays.
+- **Integrations:** MQTT broker/state publishing and dashboard status API.
+- **Account & Backup:** password, users, and YAML export/import.
+
+Existing per-printer notification sounds and limits, camera restart credentials, supported printer types, and all other settings remain in their existing edit dialogs. Switching sidebar sections keeps unsaved form values. Save uses the same APIs; returning to the dashboard does not save unsaved edits.
+
+No PrintSpy account dropdown, extra settings, or newer features were imported. The settings shell is based on the section structure in [PrintSpy](https://github.com/ccmpbll/printspy/blob/main/web/settings.js). The live reference required authentication, so its public source was used for the comparison.
+
+The testmenu publishing workflow publishes only `:testmenu` and the exact version, and creates a GitHub prerelease. It does not move stable `:latest` or the separate camera-test `:test` image. The initial Git `testmenu` tag stays fixed; future preview image updates use fresh version tags.

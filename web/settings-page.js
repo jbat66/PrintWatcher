@@ -77,8 +77,35 @@ async function loadSettingsEditor(editor, request) {
     }
 }
 
-function settingsPageSaved() {
+const settingsSaveFlashes = new WeakMap();
+
+function settingsSaveButton(event) {
+    document.getElementById('settings-save-status').textContent = '';
+    // Capture the submitter before awaiting; currentTarget is cleared after dispatch.
+    const target = event?.currentTarget;
+    const button = event?.submitter || (target?.tagName === 'BUTTON' ? target : target?.querySelector('button[type="submit"]'));
+    const previous = button && settingsSaveFlashes.get(button);
+    if (previous) {
+        clearTimeout(previous.timer);
+        button.innerHTML = previous.html;
+        settingsSaveFlashes.delete(button);
+    }
+    return button;
+}
+
+function settingsPageSaved(button) {
     document.getElementById('settings-save-status').textContent = 'Saved.';
+    if (!button) return;
+    const previous = settingsSaveFlashes.get(button);
+    if (previous) clearTimeout(previous.timer);
+    const flash = {html: previous ? previous.html : button.innerHTML};
+    settingsSaveFlashes.set(button, flash);
+    button.textContent = 'Saved ✓';
+    flash.timer = setTimeout(() => {
+        if (settingsSaveFlashes.get(button) !== flash) return;
+        button.innerHTML = flash.html;
+        settingsSaveFlashes.delete(button);
+    }, 1600);
 }
 
 async function reloadSettingsPage() {

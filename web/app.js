@@ -2172,6 +2172,7 @@ async function putSettings(settings) {
 
 async function saveSettings(e) {
     e.preventDefault();
+    const saveButton = settingsSaveButton(e);
     const settings = {
         snapshot_interval: document.getElementById('setting-snapshot-interval').value,
         hide_webcam_when_unreachable: document.getElementById('setting-hide-webcam').checked ? '1' : '0',
@@ -2188,7 +2189,7 @@ async function saveSettings(e) {
     const pollVal = document.getElementById('setting-poll-interval').value;
     if (pollVal) settings.poll_interval = pollVal;
     if (!await putSettings(settings)) return;
-    settingsPageSaved();
+    settingsPageSaved(saveButton);
     snapshotInterval = parseInt(settings.snapshot_interval) || 10;
     restartSnapshotTimer();
     hideWebcamWhenUnreachable = settings.hide_webcam_when_unreachable === '1';
@@ -2200,6 +2201,7 @@ async function saveSettings(e) {
 
 async function saveNotificationSettings(e) {
     e.preventDefault();
+    const saveButton = settingsSaveButton(e);
     const settings = {
         pushover_user_key: document.getElementById('setting-pushover-user-key').value,
         pushover_app_token: document.getElementById('setting-pushover-app-token').value,
@@ -2222,7 +2224,7 @@ async function saveNotificationSettings(e) {
         settings[`notify_${t}_high_priority`] = document.getElementById(`setting-notify-${t}-high-priority`).checked ? '1' : '0';
     });
     if (!await putSettings(settings)) return;
-    settingsPageSaved();
+    settingsPageSaved(saveButton);
     closeModal();
 }
 
@@ -2253,8 +2255,9 @@ async function putMQTTSettings() {
 
 async function saveMQTTSettings(e) {
     e.preventDefault();
+    const saveButton = settingsSaveButton(e);
     if (!await putMQTTSettings()) return;
-    settingsPageSaved();
+    settingsPageSaved(saveButton);
     closeModal();
 }
 
@@ -2264,8 +2267,9 @@ function generateStatusAPIKey() {
 
 async function saveStatusAPISettings(e) {
     e.preventDefault();
+    const saveButton = settingsSaveButton(e);
     if (!await putSettings({status_api_key: document.getElementById('setting-status-api-key').value.trim()})) return;
-    settingsPageSaved();
+    settingsPageSaved(saveButton);
     closeModal();
 }
 
@@ -2281,13 +2285,15 @@ async function sendMQTTTest() {
     }
 }
 
-async function saveAndTestMQTT() {
+async function saveAndTestMQTT(event) {
+    const saveButton = settingsSaveButton(event);
     const result = document.getElementById('mqtt-test-result');
     result.textContent = 'Saving...';
     if (!await putMQTTSettings()) {
         result.textContent = 'Failed to save settings.';
         return;
     }
+    settingsPageSaved(saveButton);
     await sendMQTTTest();
 }
 

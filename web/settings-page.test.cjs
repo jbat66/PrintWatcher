@@ -152,3 +152,41 @@ test('settings pauses camera requests before loading and restores them only on d
  d.route('#/settings/printer/1');await settle();assert.equal(calls.at(-1),'pause');
  d.route('#/');assert.equal(calls.at(-1),'resume');
 });
+
+
+function saveFeedbackFixture() {
+ const d=settings();const timers=new Map();let next=0;
+ d.ctx.setTimeout=(fn,delay)=>{const id=++next;timers.set(id,{fn,delay});return id;};
+ d.ctx.clearTimeout=id=>timers.delete(id);
+ const button=(initial='Save')=>{let text=initial;return {get innerHTML(){return text;},set innerHTML(value){text=value;},get textContent(){return text;},set textContent(value){text=value;}};};
+ return {...d,timers,button};
+}
+
+test('successful saves flash Saved check on the correct button and restore its original label',()=>{
+ const d=saveFeedbackFixture(),first=d.button(),second=d.button('Save and test');
+ d.ctx.settingsPageSaved(first);assert.equal(first.textContent,'Saved ✓');assert.equal(second.textContent,'Save and test');
+ assert.equal(d.node('settings-save-status').textContent,'Saved.');
+ const timer=[...d.timers.values()][0];assert.equal(timer.delay,1600);timer.fn();assert.equal(first.textContent,'Save');
+ d.ctx.settingsPageSaved(second);assert.equal(second.textContent,'Saved ✓');
+ [...d.timers.values()].at(-1).fn();assert.equal(second.textContent,'Save and test');
+});
+
+test('a repeated save resets the previous flash without an old timer removing the new confirmation',()=>{
+ const d=saveFeedbackFixture(),button=d.button();
+ d.ctx.settingsPageSaved(button);const old=[...d.timers.values()][0];
+ const captured=d.ctx.settingsSaveButton({submitter:button});assert.equal(captured,button);assert.equal(button.textContent,'Save');assert.equal(d.node('settings-save-status').textContent,'');
+ d.ctx.settingsPageSaved(button);old.fn();assert.equal(button.textContent,'Saved ✓');
+ [...d.timers.values()].at(-1).fn();assert.equal(button.textContent,'Save');
+});
+
+test('Save flashes only after server acceptance and never for a rejected request',async()=>{
+ const d=saveFeedbackFixture(),button=d.button(),app=fs.readFileSync(__dirname+'/app.js','utf8');
+ vm.runInContext(app.slice(app.indexOf('async function saveStatusAPISettings('),app.indexOf('async function sendMQTTTest(')),d.ctx);
+ d.node('setting-status-api-key').value='';
+ let finish;d.ctx.putSettings=()=>new Promise(resolve=>{finish=resolve;});
+ const event={preventDefault(){},submitter:button};
+ const pending=d.ctx.saveStatusAPISettings(event);assert.equal(button.textContent,'Save');
+ event.submitter=null;finish(true);await pending;assert.equal(button.textContent,'Saved ✓');
+ d.ctx.putSettings=async()=>false;await d.ctx.saveStatusAPISettings({preventDefault(){},submitter:button});
+ assert.equal(button.textContent,'Save');assert.equal(d.timers.size,0);assert.equal(d.node('settings-save-status').textContent,'');
+});

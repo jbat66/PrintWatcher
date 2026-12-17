@@ -34,3 +34,7 @@ The PrintWatcher logo and name link to `#/`, returning to the main dashboard fro
 ## Camera viewing while in settings
 
 Dashboard LIVE streams and their reconnect timers are paused before settings requests begin. SNAP/PLATE refreshes also pause, including image requests from dashboard card rebuilds while settings is open. Returning through the breadcrumb, brand link, or browser history resumes viewing in each printer’s saved LIVE/SNAP/PLATE mode, with an immediate refresh. Printer polling, status updates, and alert sounds continue. This pause affects browser viewing only, not printer-side cameras or notification snapshots.
+
+## Save confirmation
+
+Settings forms that remain on screen show **Saved ✓** directly on the clicked Save button for about 1.6 seconds after the server accepts the change, then restore its normal label. The existing accessible Saved status remains available. Rejected or failed saves do not show the check mark. MQTT Save and test confirms the save separately from the existing connection-test result.

@@ -133,6 +133,12 @@ Pushes to `codex/prusa-camera-restart-test` run the browser and Go race tests, b
 
 Each completed test change needs a new date-based `VERSION` and matching annotated tag. Start the tag annotation with `Test release:` and push the branch and tag atomically so the workflow can verify them together. See [test release instructions](.github/TEST_RELEASES.md).
 
+### Settings navigation
+
+Starting with **v2026.12.17.7**, stable PrintWatcher provides settings as a full page with a sidebar and **Dashboard > Settings** breadcrumb. It retains the dashboard gear and all current settings, with full-page editors, named breadcrumbs, grouped cards, and switches. The logo and name also return to the dashboard. No newer PrintSpy settings or account dropdown are added.
+
+In Unraid, use `ghcr.io/jbat66/printwatcher:latest` and update the container. Users switching from `:testmenu` can keep their existing appdata and settings. Camera viewing pauses while settings is open and resumes on return; successful saves briefly show **Saved ✓** on the button. General settings also offers an option to hide unreachable printer cards without stopping polling. See the [settings guide](docs/settings-menu-test.md).
+
 ### Docker Compose
 
 ```yaml

@@ -119,8 +119,13 @@ function applyStatusUpdate(printerId, status) {
     statusCache[printerId] = status;
     const printer = printers.find(p => p.config.id === printerId);
     if (printer) {
+        const wasVisible = isPrinterCardVisible(printer);
         printer.status = status;
         observePrinterAlert(printer);
+        if (wasVisible !== isPrinterCardVisible(printer)) {
+            updateDashboard();
+            return;
+        }
         const card = document.querySelector(`[data-printer-id="${printerId}"]`);
         if (card) updateCard(card, printer);
     }
@@ -516,7 +521,12 @@ async function bulkPower(action) {
     } catch (e) { netFail('Failed to change power state.'); }
 }
 
+function dashboardCamerasArePaused() {
+    return typeof dashboardCameraRequestsPaused === 'function' && dashboardCameraRequestsPaused();
+}
+
 function refreshSnapshots() {
+    if (dashboardCamerasArePaused()) return;
     pollCounter++;
     document.querySelectorAll('.webcam-img').forEach(img => {
         const id = img.closest('[data-printer-id]')?.dataset.printerId;
@@ -584,6 +594,7 @@ function setWebcamMode(printerId, mode) {
 }
 
 function webcamError(img, isPrinting, tryThumb, hasCamera, mode) {
+    if (dashboardCamerasArePaused()) return;
     const container = img.parentElement;
     img.style.display = 'none';
     container.querySelector('.webcam-placeholder').style.display = 'flex';
@@ -649,6 +660,7 @@ function webcamError(img, isPrinting, tryThumb, hasCamera, mode) {
 // non-error case, where it's a harmless no-op (everything's already in the
 // state it's setting).
 function webcamRecovered(img) {
+    if (dashboardCamerasArePaused()) return;
     // A failed request hides this image. Restoring only the placeholder leaves
     // a recovered stream invisible in both the card and enlarged view.
     img.style.display = '';
@@ -695,14 +707,15 @@ async function fetchPrinters() {
 function updateDashboard() {
     syncPrinterAlerts();
     const list = document.getElementById('printer-list');
-    const visiblePrinters = (printers || []).filter(p => p.config.enabled !== false);
+    const visiblePrinters = (printers || []).filter(isPrinterCardVisible);
 
     if (visiblePrinters.length === 0) {
+        const waitingForReachable = printers.some(p => p.config.enabled !== false);
         updatePowerControls();
         list.innerHTML = `
             <div class="empty-state">
-                <h2>${printers.length ? 'All printers are hidden' : 'No printers configured'}</h2>
-                <p>${printers.length ? 'Open settings to show a printer again.' : 'Open settings to add your first printer.'}</p>
+                <h2>${waitingForReachable ? 'No reachable printers' : printers.length ? 'All printers are hidden' : 'No printers configured'}</h2>
+                <p>${waitingForReachable ? 'Printer cards will return automatically when their connections recover.' : printers.length ? 'Open settings to show a printer again.' : 'Open settings to add your first printer.'}</p>
                 <button class="btn btn-primary" onclick="openSettings()">Open settings</button>
             </div>`;
         prevPrinterIDs = [];
@@ -731,6 +744,12 @@ function updateDashboard() {
     refreshLiveCameras();
     renderBrowserAlerts();
     refreshCameraRestartButtons();
+}
+
+function isPrinterCardVisible(printer) {
+    if (printer.config.enabled === false) return false;
+    const state = printer.status?.state || 'offline';
+    return !hidePrinterWhenUnreachable || !['offline', 'disconnected'].includes(state);
 }
 
 function printerHideButton(id) {
@@ -769,6 +788,7 @@ function renderMaintenanceCard(printer) {
 }
 
 function renderPrinterCard(printer) {
+    const cameraRequestsActive = !dashboardCamerasArePaused();
     const cfg = printer.config;
     if (cfg.enabled === false) return '';
     if (cfg.maintenance) return renderMaintenanceCard(printer);
@@ -860,7 +880,7 @@ function renderPrinterCard(printer) {
                 ${sectionHidden ? '' : `
                 <div class="webcam-wrapper${focusedPrinterID === cfg.id ? ' camera-focused' : ''}">
                     <div class="webcam-container ${camAttempt ? (isPlate || isPrinting || hasCamera ? '' : 'webcam-idle') : 'webcam-collapsed'}">
-                        <img class="webcam-img" onclick="toggleCameraFocus(${cfg.id})" onkeydown="cameraFocusKey(event,${cfg.id})" tabindex="${wcMode === 'live' ? 0 : -1}" role="${wcMode === 'live' ? 'button' : 'img'}" aria-label="${wcMode === 'live' ? 'Expand live camera; click or tap to toggle' : 'Webcam'}" data-has-camera="${!!hasCamera}" data-live="${wcMode === 'live' && camAttempt}" ${camAttempt && wcMode !== 'live' ? `src="${webcamSrc(cfg.id, wcMode)}"` : ''} alt="Webcam" onerror="webcamError(this,${isPrinting},${tryThumb},${!!hasCamera},'${wcMode}')" onload="webcamRecovered(this)">
+                        <img class="webcam-img" onclick="toggleCameraFocus(${cfg.id})" onkeydown="cameraFocusKey(event,${cfg.id})" tabindex="${wcMode === 'live' ? 0 : -1}" role="${wcMode === 'live' ? 'button' : 'img'}" aria-label="${wcMode === 'live' ? 'Expand live camera; click or tap to toggle' : 'Webcam'}" data-has-camera="${!!hasCamera}" data-live="${wcMode === 'live' && camAttempt}" ${cameraRequestsActive && camAttempt && wcMode !== 'live' ? `src="${webcamSrc(cfg.id, wcMode)}"` : ''} alt="Webcam" onerror="webcamError(this,${isPrinting},${tryThumb},${!!hasCamera},'${wcMode}')" onload="webcamRecovered(this)">
                         <div class="webcam-placeholder" style="display:none">
                             <img class="webcam-print-thumb" style="display:none" alt="">
                             <span class="webcam-placeholder-text" data-field="webcam-placeholder-text">${(state === 'offline' && !hasCamera) ? 'No camera' : 'Camera Unreachable'}</span>
@@ -890,6 +910,7 @@ function renderPrinterCard(printer) {
 }
 
 function renderPrintingStats(cfg, status, hasRealCam) {
+    const cameraRequestsActive = !dashboardCamerasArePaused();
     const job = status.job;
     const progress = Math.round(job.progress || 0);
     const elapsed = formatTime(job.elapsed_secs);
@@ -928,7 +949,7 @@ function renderPrintingStats(cfg, status, hasRealCam) {
                 </div>
             </div>
             ${hasRealCam ? `<div class="thumb-beside">
-                <img src="/api/thumbnail/${cfg.id}?t=${pollCounter}" alt="" onload="this.parentElement.style.display='flex'" onerror="this.parentElement.style.display='none'">
+                <img ${cameraRequestsActive ? `src="/api/thumbnail/${cfg.id}?t=${pollCounter}"` : ''} alt="" onload="this.parentElement.style.display='flex'" onerror="this.parentElement.style.display='none'">
             </div>` : ''}
         </div>
         <div class="stat-rows">
@@ -1164,7 +1185,7 @@ function notifySoundOptionsHTML() {
 function notifyCustomizeHTML(t) {
     const c = NOTIFY_CUSTOMIZE[t];
     return `
-        <details style="margin-left:1.75rem;margin-top:0.25rem">
+        <details class="settings-customize">
             <summary>Customize</summary>
             <div class="form-group">
                 <label for="setting-notify-${t}-title">Title</label>
@@ -1195,7 +1216,7 @@ function notifyCustomizeHTML(t) {
             </div>` : ''}
             <div class="form-group">
                 <label style="display:flex;align-items:center;gap:0.5rem;font-weight:normal">
-                    <input type="checkbox" id="setting-notify-${t}-high-priority" style="width:auto">
+                    <input type="checkbox" role="switch" id="setting-notify-${t}-high-priority" style="width:auto">
                     High priority
                 </label>
             </div>
@@ -1206,10 +1227,12 @@ document.querySelectorAll('.notify-customize').forEach(el => {
     el.innerHTML = notifyCustomizeHTML(el.dataset.type);
 });
 
-function openSettings() {
-    fetch('/api/settings').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(settings => {
+function loadSettingsForm(isCurrent = () => true) {
+    return fetch('/api/settings').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(settings => {
+        if (!isCurrent()) return;
         document.getElementById('setting-snapshot-interval').value = settings.snapshot_interval || '10';
         document.getElementById('setting-hide-webcam').checked = settings.hide_webcam_when_unreachable === '1';
+        document.getElementById('setting-hide-unreachable-printers').checked = settings.hide_printer_when_unreachable === '1';
         document.getElementById('setting-poll-interval').value = settings.poll_interval || '';
         document.getElementById('setting-history-retention').value = settings.history_retention_days || '';
         document.getElementById('setting-print-control-timeout').value = settings.print_control_timeout_secs || '15';
@@ -1251,10 +1274,10 @@ function openSettings() {
         loadSmartPlugs();
         loadCameras();
         loadIngestKeys();
-        document.getElementById('settings-modal').classList.add('active');
+
     }).catch(() => {
         // Opening with the form's HTML defaults would let a Save overwrite the real config.
-        alert('Failed to load settings.');
+        throw new Error('Failed to load settings.');
     });
 }
 
@@ -1307,7 +1330,8 @@ function populatePlugPrinterOptions(selectedId) {
         .join('');
 }
 
-function openAddSmartPlugModal() {
+function openAddSmartPlugModal(fromSettingsRoute = false) {
+    if (!fromSettingsRoute) return openSettingsEditor('plug', 'new');
     document.getElementById('smartplug-modal-title').textContent = 'Add smart plug';
     document.getElementById('plug-id').value = '';
     document.getElementById('plug-mode').value = 'http';
@@ -1321,7 +1345,8 @@ function openAddSmartPlugModal() {
     document.getElementById('smartplug-modal').classList.add('active');
 }
 
-function openEditSmartPlugModal(id) {
+function openEditSmartPlugModal(id, fromSettingsRoute = false) {
+    if (!fromSettingsRoute) return openSettingsEditor('plug', id);
     const plug = smartPlugs.find(p => p.id === id);
     if (!plug) return;
     document.getElementById('smartplug-modal-title').textContent = 'Edit smart plug';
@@ -1416,7 +1441,8 @@ function populateIngestKeyPrinterOptions(selectedId) {
         .join('');
 }
 
-function openAddIngestKeyModal() {
+function openAddIngestKeyModal(fromSettingsRoute = false) {
+    if (!fromSettingsRoute) return openSettingsEditor('target', 'new');
     document.getElementById('ingestkey-modal-title').textContent = 'Add slicer print target';
     document.getElementById('ingestkey-id').value = '';
     populateIngestKeyPrinterOptions(null);
@@ -1427,7 +1453,8 @@ function openAddIngestKeyModal() {
     document.getElementById('ingestkey-modal').classList.add('active');
 }
 
-function openEditIngestKeyModal(id) {
+function openEditIngestKeyModal(id, fromSettingsRoute = false) {
+    if (!fromSettingsRoute) return openSettingsEditor('target', id);
     const target = ingestKeys.find(t => t.id === id);
     if (!target) return;
     document.getElementById('ingestkey-modal-title').textContent = 'Edit slicer print target';
@@ -1537,7 +1564,8 @@ function resetPrusaCameraFields(saved,refreshSaved=false,accessSaved=saved) {
     document.getElementById('camera-prusa-clear').checked=false;
 }
 
-function openAddCameraModal() {
+function openAddCameraModal(fromSettingsRoute = false) {
+    if (!fromSettingsRoute) return openSettingsEditor('camera', 'new');
     document.getElementById('camera-modal-title').textContent = 'Add camera';
     document.getElementById('camera-id').value = '';
     document.getElementById('camera-url').value = '';
@@ -1548,7 +1576,8 @@ function openAddCameraModal() {
     document.getElementById('camera-modal').classList.add('active');
 }
 
-function openEditCameraModal(id) {
+function openEditCameraModal(id, fromSettingsRoute = false) {
+    if (!fromSettingsRoute) return openSettingsEditor('camera', id);
     const cam = cameras.find(c => c.id === id);
     if (!cam) return;
     document.getElementById('camera-modal-title').textContent = 'Edit camera';
@@ -1563,7 +1592,7 @@ function openEditCameraModal(id) {
     document.getElementById('camera-hmirror').checked = false;
     document.getElementById('camera-vflip').checked = false;
     if (!isRTSP) fetch(`/api/cameras/${id}/settings`).then(r => r.ok ? r.json() : null).then(s => {
-        if (!s) return;
+        if (!s || String(document.getElementById('camera-id').value) !== String(id)) return;
         document.getElementById('camera-hmirror').checked = !!s.hmirror;
         document.getElementById('camera-vflip').checked = !!s.vflip;
         if (s.resolution !== undefined) document.getElementById('camera-resolution').value = s.resolution;
@@ -1787,7 +1816,8 @@ function onPrinterTypeChange() {
     }
 }
 
-function openAddModal() {
+function openAddModal(fromSettingsRoute = false) {
+    if (!fromSettingsRoute) return openSettingsEditor('printer', 'new');
     editModalReq++;
     document.getElementById('modal-title').textContent = 'Add printer';
     document.getElementById('printer-id').value = '';
@@ -1813,7 +1843,8 @@ function openAddModal() {
 
 let editModalReq = 0;
 
-async function openEditModal(id) {
+async function openEditModal(id, fromSettingsRoute = false) {
+    if (!fromSettingsRoute) return openSettingsEditor('printer', id);
     const req = ++editModalReq;
     const printer = printers.find(p => p.config.id === id);
     if (!printer) return;
@@ -2141,9 +2172,11 @@ async function putSettings(settings) {
 
 async function saveSettings(e) {
     e.preventDefault();
+    const saveButton = settingsSaveButton(e);
     const settings = {
         snapshot_interval: document.getElementById('setting-snapshot-interval').value,
         hide_webcam_when_unreachable: document.getElementById('setting-hide-webcam').checked ? '1' : '0',
+        hide_printer_when_unreachable: document.getElementById('setting-hide-unreachable-printers').checked ? '1' : '0',
         history_retention_days: document.getElementById('setting-history-retention').value || '0',
         print_control_timeout_secs: document.getElementById('setting-print-control-timeout').value || '15',
         prusalink_ping_interval: document.getElementById('setting-prusalink-ping-interval').value || '0',
@@ -2156,9 +2189,11 @@ async function saveSettings(e) {
     const pollVal = document.getElementById('setting-poll-interval').value;
     if (pollVal) settings.poll_interval = pollVal;
     if (!await putSettings(settings)) return;
+    settingsPageSaved(saveButton);
     snapshotInterval = parseInt(settings.snapshot_interval) || 10;
     restartSnapshotTimer();
     hideWebcamWhenUnreachable = settings.hide_webcam_when_unreachable === '1';
+    hidePrinterWhenUnreachable = settings.hide_printer_when_unreachable === '1';
     prevPrinterIDs = [];
     updateDashboard();
     closeModal();
@@ -2166,6 +2201,7 @@ async function saveSettings(e) {
 
 async function saveNotificationSettings(e) {
     e.preventDefault();
+    const saveButton = settingsSaveButton(e);
     const settings = {
         pushover_user_key: document.getElementById('setting-pushover-user-key').value,
         pushover_app_token: document.getElementById('setting-pushover-app-token').value,
@@ -2188,6 +2224,7 @@ async function saveNotificationSettings(e) {
         settings[`notify_${t}_high_priority`] = document.getElementById(`setting-notify-${t}-high-priority`).checked ? '1' : '0';
     });
     if (!await putSettings(settings)) return;
+    settingsPageSaved(saveButton);
     closeModal();
 }
 
@@ -2218,7 +2255,9 @@ async function putMQTTSettings() {
 
 async function saveMQTTSettings(e) {
     e.preventDefault();
+    const saveButton = settingsSaveButton(e);
     if (!await putMQTTSettings()) return;
+    settingsPageSaved(saveButton);
     closeModal();
 }
 
@@ -2228,7 +2267,9 @@ function generateStatusAPIKey() {
 
 async function saveStatusAPISettings(e) {
     e.preventDefault();
+    const saveButton = settingsSaveButton(e);
     if (!await putSettings({status_api_key: document.getElementById('setting-status-api-key').value.trim()})) return;
+    settingsPageSaved(saveButton);
     closeModal();
 }
 
@@ -2244,19 +2285,22 @@ async function sendMQTTTest() {
     }
 }
 
-async function saveAndTestMQTT() {
+async function saveAndTestMQTT(event) {
+    const saveButton = settingsSaveButton(event);
     const result = document.getElementById('mqtt-test-result');
     result.textContent = 'Saving...';
     if (!await putMQTTSettings()) {
         result.textContent = 'Failed to save settings.';
         return;
     }
+    settingsPageSaved(saveButton);
     await sendMQTTTest();
 }
 
 let snapshotTimer = null;
 let snapshotInterval = 10;
 let hideWebcamWhenUnreachable = false;
+let hidePrinterWhenUnreachable = false;
 
 function restartSnapshotTimer() {
     if (snapshotTimer) clearInterval(snapshotTimer);
@@ -3007,6 +3051,7 @@ setInterval(tickPrinterAlerts, 1000);
 fetch('/api/settings').then(r => r.json()).then(settings => {
     snapshotInterval = parseInt(settings.snapshot_interval) || 10;
     hideWebcamWhenUnreachable = settings.hide_webcam_when_unreachable === '1';
+    hidePrinterWhenUnreachable = settings.hide_printer_when_unreachable === '1';
     restartSnapshotTimer();
     // This races connectSSE() below, which triggers its own fetchPrinters()
     // as soon as the connection opens - real network, that often resolves

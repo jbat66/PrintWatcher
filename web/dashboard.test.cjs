@@ -32,6 +32,7 @@ function dashboard() {
         }
     }
     const ctx = {
+        hidePrinterWhenUnreachable: false, dashboardCamerasArePaused:()=>false,
         window: {AudioContext: Context, addEventListener() {}},
         document: {
             body: {classList}, getElementById: element,
@@ -48,7 +49,7 @@ function dashboard() {
         },
         printers: [1, 2].map(id => ({config: {id, enabled: true, notification_sound: id === 1 ? 'Cuckoo.mp3' : 'RedAlert.mp3'}, status: {state: 'printing', job: {remaining_secs: 600}}})),
         refreshLiveCameras() {}, refreshCameraRestartButtons() {}, cameraRestartRecovered() {}, getWebcamMode: () => 'live', formatTime: value => `${value}s`,
-        Date: {now: () => now}, setInterval() {}, AbortController, setTimeout() {}, clearTimeout() {},
+        Date: {now: () => now, parse: Date.parse}, setInterval() {}, AbortController, setTimeout() {}, clearTimeout() {},
         fetch: async url => { fetched.push(url); return {ok: true, arrayBuffer: async () => url}; }
     };
     vm.createContext(ctx);
@@ -246,7 +247,7 @@ test('a late fullscreen request is adopted by a newly focused mobile camera', as
 
 test('a recovered camera becomes visible after an earlier failed image request', () => {
     const app=fs.readFileSync(__dirname+'/app.js','utf8');
-    const ctx={};vm.createContext(ctx);
+    const ctx={dashboardCamerasArePaused:()=>false};vm.createContext(ctx);
     vm.runInContext(app.slice(app.indexOf('function webcamRecovered('),app.indexOf('function webcamSrc(')),ctx);
     const placeholder={style:{display:'flex'}}, beside={style:{display:'none'}};
     let uncollapsed=false;
@@ -445,7 +446,7 @@ test('remaining and ETA include filament change only when supplied, and clear on
 test('CC2 settings use serial number and LAN code and restore other printer forms',()=>{
  const d=dashboard();const app=fs.readFileSync(__dirname+'/app.js','utf8');
  for(const id of ['printer-type','cc2-hint','username-label','printer-username','username-group','apikey-label','printer-apikey','printer-url']){d.element(id).style={};}
- vm.runInContext(app.slice(app.indexOf('function onPrinterTypeChange()'),app.indexOf('function openAddModal()')),d.ctx);
+ vm.runInContext(app.slice(app.indexOf('function onPrinterTypeChange()'),app.indexOf('function openAddModal(')),d.ctx);
  d.element('printer-type').value='elegoo-cc2';d.element('printer-username').value='maker';d.ctx.onPrinterTypeChange();
  assert.equal(d.element('username-label').textContent,'Printer serial number (optional)');assert.equal(d.element('printer-username').required,false);
  assert.equal(d.element('printer-username').value,'');assert.equal(d.element('apikey-label').textContent,'LAN access code');
@@ -484,7 +485,7 @@ test('hiding a printer stops its running diagnostics',()=>{
 test('small plate previews retry after failure and hide broken-image text',()=>{
  const app=fs.readFileSync(__dirname+'/app.js','utf8');
  const preview={src:'',closest:()=>({dataset:{printerId:'3'}})};
- const ctx={pollCounter:0,document:{querySelectorAll:selector=>selector==='.thumb-beside img'?[preview]:[]}};
+ const ctx={dashboardCamerasArePaused:()=>false,pollCounter:0,document:{querySelectorAll:selector=>selector==='.thumb-beside img'?[preview]:[]}};
  vm.createContext(ctx);vm.runInContext(app.slice(app.indexOf('function refreshSnapshots()'),app.indexOf('// Webcam mode -')),ctx);
  ctx.refreshSnapshots();assert.equal(preview.src,'/api/thumbnail/3?t=1');
  ctx.refreshSnapshots();assert.equal(preview.src,'/api/thumbnail/3?t=2');
@@ -611,4 +612,60 @@ test('camera settings send the optional refresh token and preserve clear-all beh
  d.element('camera-prusa-clear').checked=false;d.ctx.checkOk=async()=>true;d.ctx.closeModal=()=>{};d.ctx.loadCameras=async()=>{};d.ctx.openSettings=()=>{};
  d.ctx.fetch=async(url,request)=>{const body=JSON.parse(request.body);assert.equal(url,'/api/cameras/1');assert.equal(body.prusa_refresh_token,'new-refresh');assert.equal(body.prusa_connect_access_token,'');assert.equal(body.clear_prusa_connect,false);return {ok:true};};
  await d.ctx.saveCamera({preventDefault(){}});
+});
+
+
+test('global unreachable-card hiding preserves individual visibility and restores cards on status recovery',()=>{
+ const d=dashboard(),app=fs.readFileSync(__dirname+'/app.js','utf8');
+ Object.assign(d.ctx,{hidePrinterWhenUnreachable:true,prevPrinterIDs:[],statusCache:{},observePrinterAlert(){},syncPrinterAlerts(){},updatePowerControls(){},renderIngestBanners(){},refreshCameraFocus(){},refreshPrinterZoom(){},refreshDiagnostics(){},renderBrowserAlerts(){},updateCard(){},renderPrinterCard:p=>`card-${p.config.id}`});
+ vm.runInContext(app.slice(app.indexOf('function updateDashboard()'),app.indexOf('function renderMaintenanceCard(')),d.ctx);
+ vm.runInContext(app.slice(app.indexOf('function applyStatusUpdate('),app.indexOf('function showConnectionBanner(')),d.ctx);
+ d.ctx.printers[0].status={state:'offline'};
+ d.ctx.printers[1].config.enabled=false;
+ d.ctx.updateDashboard();assert.match(d.element('printer-list').innerHTML,/No reachable printers/);
+ assert.equal(d.ctx.printers[0].config.enabled,true);
+ d.ctx.applyStatusUpdate(1,{state:'printing',last_updated:'2026-12-17T16:00:01Z'});
+ assert.equal(d.element('printer-list').innerHTML,'card-1');
+ d.ctx.applyStatusUpdate(1,{state:'disconnected',last_updated:'2026-12-17T16:00:02Z'});
+ assert.match(d.element('printer-list').innerHTML,/No reachable printers/);
+ // Older SSE data cannot restore an unreachable card.
+ d.ctx.applyStatusUpdate(1,{state:'idle',last_updated:'2026-12-17T16:00:01Z'});
+ assert.match(d.element('printer-list').innerHTML,/No reachable printers/);
+ d.ctx.applyStatusUpdate(2,{state:'idle'});assert.equal(d.ctx.isPrinterCardVisible(d.ctx.printers[1]),false);
+ d.ctx.hidePrinterWhenUnreachable=false;d.ctx.prevPrinterIDs=[];d.ctx.updateDashboard();
+ assert.equal(d.element('printer-list').innerHTML,'card-1');
+});
+
+test('unreachable-card hiding defaults off and keeps reachable error/paused/idle states visible',()=>{
+ const d=dashboard(),app=fs.readFileSync(__dirname+'/app.js','utf8');
+ vm.runInContext(app.slice(app.indexOf('function isPrinterCardVisible('),app.indexOf('function printerHideButton(')),d.ctx);
+ const printer=d.ctx.printers[0];
+ for(const state of ['offline','disconnected','idle','printing','paused','error','attention']){
+  printer.status={state};d.ctx.hidePrinterWhenUnreachable=false;assert.equal(d.ctx.isPrinterCardVisible(printer),true);
+  d.ctx.hidePrinterWhenUnreachable=true;assert.equal(d.ctx.isPrinterCardVisible(printer),!['offline','disconnected'].includes(state));
+ }
+ printer.status=null;assert.equal(d.ctx.isPrinterCardVisible(printer),false);
+ printer.config.enabled=false;printer.status={state:'idle'};assert.equal(d.ctx.isPrinterCardVisible(printer),false);
+});
+
+
+test('settings pause prevents periodic snapshot and thumbnail requests',()=>{
+ const d=dashboard(),app=fs.readFileSync(__dirname+'/app.js','utf8');
+ vm.runInContext(app.slice(app.indexOf('function dashboardCamerasArePaused('),app.indexOf('// Webcam mode -')),d.ctx);
+ let scans=0;d.ctx.document.querySelectorAll=()=>{scans++;return [];};
+ d.ctx.pollCounter=0;d.ctx.dashboardCameraRequestsPaused=()=>true;
+ d.ctx.refreshSnapshots();assert.equal(scans,0);assert.equal(d.ctx.pollCounter,0);
+ d.ctx.dashboardCameraRequestsPaused=()=>false;
+ d.ctx.refreshSnapshots();assert(scans>0);assert.equal(d.ctx.pollCounter,1);
+});
+
+
+test('status-driven thumbnail rebuilds do not issue image requests while settings is open',()=>{
+ const app=fs.readFileSync(__dirname+'/app.js','utf8');
+ const ctx={dashboardCamerasArePaused:()=>true,formatTime:()=>'',jobTimeReading:()=>'',temperatureReading:()=>'',totalWatts:()=>0,esc:String,pollCounter:0};vm.createContext(ctx);
+ vm.runInContext(app.slice(app.indexOf('function renderPrintingStats('),app.indexOf('function renderIdleStats(')),ctx);
+ const cfg={id:1},status={job:{file_name:'part.gcode'},temps:{hotend_actual:0,hotend_target:0,bed_actual:0,bed_target:0}};
+ assert(!ctx.renderPrintingStats(cfg,status,true).includes('src="/api/thumbnail/'));
+ ctx.dashboardCamerasArePaused=()=>false;
+ assert(ctx.renderPrintingStats(cfg,status,true).includes('src="/api/thumbnail/1'));
 });

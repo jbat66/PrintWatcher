@@ -86,7 +86,7 @@ test('existing settings retain their forms, gear, and six-section grouping', () 
     assert.match(html, /href="#\/">Dashboard<\/a>/);
     assert(!html.includes('id="settings-modal"'));
     const groups = {printers: ['settings-printer-list'], devices: ['settings-smartplug-list', 'settings-camera-list', 'settings-ingestkey-list'],
-        general: ['setting-snapshot-interval', 'setting-debug-logging'], notifications: ['setting-pushover-user-key', 'setting-notify-checkpoint2-percent'],
+        general: ['setting-snapshot-interval', 'setting-hide-unreachable-printers', 'setting-debug-logging'], notifications: ['setting-pushover-user-key', 'setting-notify-checkpoint2-percent'],
         integrations: ['setting-mqtt-broker-url', 'setting-status-api-key'], account: ['current-password', 'settings-user-list', 'import-file']};
     for (const [group, fields] of Object.entries(groups)) {
         const panel = html.split(`data-settings-panel="${group}"`)[1].split('</section>')[0];

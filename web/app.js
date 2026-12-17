@@ -119,8 +119,13 @@ function applyStatusUpdate(printerId, status) {
     statusCache[printerId] = status;
     const printer = printers.find(p => p.config.id === printerId);
     if (printer) {
+        const wasVisible = isPrinterCardVisible(printer);
         printer.status = status;
         observePrinterAlert(printer);
+        if (wasVisible !== isPrinterCardVisible(printer)) {
+            updateDashboard();
+            return;
+        }
         const card = document.querySelector(`[data-printer-id="${printerId}"]`);
         if (card) updateCard(card, printer);
     }
@@ -695,14 +700,15 @@ async function fetchPrinters() {
 function updateDashboard() {
     syncPrinterAlerts();
     const list = document.getElementById('printer-list');
-    const visiblePrinters = (printers || []).filter(p => p.config.enabled !== false);
+    const visiblePrinters = (printers || []).filter(isPrinterCardVisible);
 
     if (visiblePrinters.length === 0) {
+        const waitingForReachable = printers.some(p => p.config.enabled !== false);
         updatePowerControls();
         list.innerHTML = `
             <div class="empty-state">
-                <h2>${printers.length ? 'All printers are hidden' : 'No printers configured'}</h2>
-                <p>${printers.length ? 'Open settings to show a printer again.' : 'Open settings to add your first printer.'}</p>
+                <h2>${waitingForReachable ? 'No reachable printers' : printers.length ? 'All printers are hidden' : 'No printers configured'}</h2>
+                <p>${waitingForReachable ? 'Printer cards will return automatically when their connections recover.' : printers.length ? 'Open settings to show a printer again.' : 'Open settings to add your first printer.'}</p>
                 <button class="btn btn-primary" onclick="openSettings()">Open settings</button>
             </div>`;
         prevPrinterIDs = [];
@@ -731,6 +737,12 @@ function updateDashboard() {
     refreshLiveCameras();
     renderBrowserAlerts();
     refreshCameraRestartButtons();
+}
+
+function isPrinterCardVisible(printer) {
+    if (printer.config.enabled === false) return false;
+    const state = printer.status?.state || 'offline';
+    return !hidePrinterWhenUnreachable || !['offline', 'disconnected'].includes(state);
 }
 
 function printerHideButton(id) {
@@ -1211,6 +1223,7 @@ function loadSettingsForm(isCurrent = () => true) {
         if (!isCurrent()) return;
         document.getElementById('setting-snapshot-interval').value = settings.snapshot_interval || '10';
         document.getElementById('setting-hide-webcam').checked = settings.hide_webcam_when_unreachable === '1';
+        document.getElementById('setting-hide-unreachable-printers').checked = settings.hide_printer_when_unreachable === '1';
         document.getElementById('setting-poll-interval').value = settings.poll_interval || '';
         document.getElementById('setting-history-retention').value = settings.history_retention_days || '';
         document.getElementById('setting-print-control-timeout').value = settings.print_control_timeout_secs || '15';
@@ -2145,6 +2158,7 @@ async function saveSettings(e) {
     const settings = {
         snapshot_interval: document.getElementById('setting-snapshot-interval').value,
         hide_webcam_when_unreachable: document.getElementById('setting-hide-webcam').checked ? '1' : '0',
+        hide_printer_when_unreachable: document.getElementById('setting-hide-unreachable-printers').checked ? '1' : '0',
         history_retention_days: document.getElementById('setting-history-retention').value || '0',
         print_control_timeout_secs: document.getElementById('setting-print-control-timeout').value || '15',
         prusalink_ping_interval: document.getElementById('setting-prusalink-ping-interval').value || '0',
@@ -2161,6 +2175,7 @@ async function saveSettings(e) {
     snapshotInterval = parseInt(settings.snapshot_interval) || 10;
     restartSnapshotTimer();
     hideWebcamWhenUnreachable = settings.hide_webcam_when_unreachable === '1';
+    hidePrinterWhenUnreachable = settings.hide_printer_when_unreachable === '1';
     prevPrinterIDs = [];
     updateDashboard();
     closeModal();
@@ -2262,6 +2277,7 @@ async function saveAndTestMQTT() {
 let snapshotTimer = null;
 let snapshotInterval = 10;
 let hideWebcamWhenUnreachable = false;
+let hidePrinterWhenUnreachable = false;
 
 function restartSnapshotTimer() {
     if (snapshotTimer) clearInterval(snapshotTimer);
@@ -3012,6 +3028,7 @@ setInterval(tickPrinterAlerts, 1000);
 fetch('/api/settings').then(r => r.json()).then(settings => {
     snapshotInterval = parseInt(settings.snapshot_interval) || 10;
     hideWebcamWhenUnreachable = settings.hide_webcam_when_unreachable === '1';
+    hidePrinterWhenUnreachable = settings.hide_printer_when_unreachable === '1';
     restartSnapshotTimer();
     // This races connectSSE() below, which triggers its own fetchPrinters()
     // as soon as the connection opens - real network, that often resolves

@@ -52,14 +52,15 @@ func TestConfigExportImportRoundTrip(t *testing.T) {
 	}
 
 	wantSettings := map[string]string{
-		"mqtt_broker_url":       "tcp://192.168.1.10:1883",
-		"mqtt_username":         "mqttuser",
-		"mqtt_password":         "mqttpass",
-		"pushover_user_key":     "pushoveruser",
-		"pushover_app_token":    "pushovertoken",
-		"auto_off_idle_minutes": "45",
-		"notify_on_complete":    "1",
-		"notify_complete_image": "thumbnail",
+		"hide_printer_when_unreachable": "1",
+		"mqtt_broker_url":               "tcp://192.168.1.10:1883",
+		"mqtt_username":                 "mqttuser",
+		"mqtt_password":                 "mqttpass",
+		"pushover_user_key":             "pushoveruser",
+		"pushover_app_token":            "pushovertoken",
+		"auto_off_idle_minutes":         "45",
+		"notify_on_complete":            "1",
+		"notify_complete_image":         "thumbnail",
 	}
 	for k, v := range wantSettings {
 		validated, err := validateSetting(k, v)

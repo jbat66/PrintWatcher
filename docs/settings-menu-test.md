@@ -18,3 +18,7 @@ Existing per-printer notification sounds and limits, camera restart credentials,
 No PrintSpy account dropdown, extra settings, or newer features were imported. The settings shell is based on the section structure in [PrintSpy](https://github.com/ccmpbll/printspy/blob/main/web/settings.js). The live reference required authentication, so its public source was used for the comparison.
 
 The testmenu publishing workflow publishes only `:testmenu` and the exact version, and creates a GitHub prerelease. It does not move stable `:latest` or the separate camera-test `:test` image. The initial Git `testmenu` tag stays fixed; future preview image updates use fresh version tags.
+
+## Hide unreachable printer cards
+
+Under General, **Hide Printer Card when a printer is unreachable** defaults to off. When enabled, cards in `offline` or `disconnected` state (including printers without an initial status) disappear. Polling and printer configuration are unchanged; live status updates restore a card when it reconnects. An individually hidden printer always stays hidden and is not polled, regardless of this global option. Turning the global option off restores the normal individual visibility rules. The option is saved in settings and included in YAML backups.

@@ -32,6 +32,7 @@ function dashboard() {
         }
     }
     const ctx = {
+        hidePrinterWhenUnreachable: false,
         window: {AudioContext: Context, addEventListener() {}},
         document: {
             body: {classList}, getElementById: element,
@@ -48,7 +49,7 @@ function dashboard() {
         },
         printers: [1, 2].map(id => ({config: {id, enabled: true, notification_sound: id === 1 ? 'Cuckoo.mp3' : 'RedAlert.mp3'}, status: {state: 'printing', job: {remaining_secs: 600}}})),
         refreshLiveCameras() {}, refreshCameraRestartButtons() {}, cameraRestartRecovered() {}, getWebcamMode: () => 'live', formatTime: value => `${value}s`,
-        Date: {now: () => now}, setInterval() {}, AbortController, setTimeout() {}, clearTimeout() {},
+        Date: {now: () => now, parse: Date.parse}, setInterval() {}, AbortController, setTimeout() {}, clearTimeout() {},
         fetch: async url => { fetched.push(url); return {ok: true, arrayBuffer: async () => url}; }
     };
     vm.createContext(ctx);
@@ -611,4 +612,38 @@ test('camera settings send the optional refresh token and preserve clear-all beh
  d.element('camera-prusa-clear').checked=false;d.ctx.checkOk=async()=>true;d.ctx.closeModal=()=>{};d.ctx.loadCameras=async()=>{};d.ctx.openSettings=()=>{};
  d.ctx.fetch=async(url,request)=>{const body=JSON.parse(request.body);assert.equal(url,'/api/cameras/1');assert.equal(body.prusa_refresh_token,'new-refresh');assert.equal(body.prusa_connect_access_token,'');assert.equal(body.clear_prusa_connect,false);return {ok:true};};
  await d.ctx.saveCamera({preventDefault(){}});
+});
+
+
+test('global unreachable-card hiding preserves individual visibility and restores cards on status recovery',()=>{
+ const d=dashboard(),app=fs.readFileSync(__dirname+'/app.js','utf8');
+ Object.assign(d.ctx,{hidePrinterWhenUnreachable:true,prevPrinterIDs:[],statusCache:{},observePrinterAlert(){},syncPrinterAlerts(){},updatePowerControls(){},renderIngestBanners(){},refreshCameraFocus(){},refreshPrinterZoom(){},refreshDiagnostics(){},renderBrowserAlerts(){},updateCard(){},renderPrinterCard:p=>`card-${p.config.id}`});
+ vm.runInContext(app.slice(app.indexOf('function updateDashboard()'),app.indexOf('function renderMaintenanceCard(')),d.ctx);
+ vm.runInContext(app.slice(app.indexOf('function applyStatusUpdate('),app.indexOf('function showConnectionBanner(')),d.ctx);
+ d.ctx.printers[0].status={state:'offline'};
+ d.ctx.printers[1].config.enabled=false;
+ d.ctx.updateDashboard();assert.match(d.element('printer-list').innerHTML,/No reachable printers/);
+ assert.equal(d.ctx.printers[0].config.enabled,true);
+ d.ctx.applyStatusUpdate(1,{state:'printing',last_updated:'2026-12-17T16:00:01Z'});
+ assert.equal(d.element('printer-list').innerHTML,'card-1');
+ d.ctx.applyStatusUpdate(1,{state:'disconnected',last_updated:'2026-12-17T16:00:02Z'});
+ assert.match(d.element('printer-list').innerHTML,/No reachable printers/);
+ // Older SSE data cannot restore an unreachable card.
+ d.ctx.applyStatusUpdate(1,{state:'idle',last_updated:'2026-12-17T16:00:01Z'});
+ assert.match(d.element('printer-list').innerHTML,/No reachable printers/);
+ d.ctx.applyStatusUpdate(2,{state:'idle'});assert.equal(d.ctx.isPrinterCardVisible(d.ctx.printers[1]),false);
+ d.ctx.hidePrinterWhenUnreachable=false;d.ctx.prevPrinterIDs=[];d.ctx.updateDashboard();
+ assert.equal(d.element('printer-list').innerHTML,'card-1');
+});
+
+test('unreachable-card hiding defaults off and keeps reachable error/paused/idle states visible',()=>{
+ const d=dashboard(),app=fs.readFileSync(__dirname+'/app.js','utf8');
+ vm.runInContext(app.slice(app.indexOf('function isPrinterCardVisible('),app.indexOf('function printerHideButton(')),d.ctx);
+ const printer=d.ctx.printers[0];
+ for(const state of ['offline','disconnected','idle','printing','paused','error','attention']){
+  printer.status={state};d.ctx.hidePrinterWhenUnreachable=false;assert.equal(d.ctx.isPrinterCardVisible(printer),true);
+  d.ctx.hidePrinterWhenUnreachable=true;assert.equal(d.ctx.isPrinterCardVisible(printer),!['offline','disconnected'].includes(state));
+ }
+ printer.status=null;assert.equal(d.ctx.isPrinterCardVisible(printer),false);
+ printer.config.enabled=false;printer.status={state:'idle'};assert.equal(d.ctx.isPrinterCardVisible(printer),false);
 });

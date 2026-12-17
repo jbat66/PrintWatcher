@@ -20,7 +20,7 @@ function settings(hash = '#/') {
     let loads = 0, closes = 0;
     const ctx = {location: {hash}, document: {getElementById: node, createElement: () => node('created'), querySelectorAll: selector => selector === '[data-settings-panel]' ? panels : selector === '[data-settings-tab]' ? links : []},
         window: {scrollY: 120, scrollTo(...args) { scrolls.push(args); }, addEventListener(name, fn) { listeners[name] = fn; }},
-        closeModal() { closes++; }, closeCameraFocus() {}, closePrinterZoom() {},
+        setDashboardCameraRequestsPaused() {}, closeModal() { closes++; }, closeCameraFocus() {}, closePrinterZoom() {},
         loadSettingsForm: async () => { loads++; }, fetchPrinters: async () => {}, renderSettingsPrinterList() {},
         printers:[{config:{id:1}}], smartPlugs:[{id:2}], cameras:[{id:3}], ingestKeys:[{id:4}],
         loadSmartPlugs:async()=>{},loadCameras:async()=>{},loadIngestKeys:async()=>{},
@@ -140,4 +140,15 @@ test('settings checkboxes retain native fields and brand links to dashboard',()=
  for(const id of ['printer-modal','camera-modal','smartplug-modal','ingestkey-modal'])
   assert.match(html,new RegExp('<section class="settings-editor-panel" id="'+id+'"'));
  assert(html.includes('Snapmaker U1 or other Klipper'));assert(html.includes('Elegoo Centauri Carbon 2'));
+});
+
+
+test('settings pauses camera requests before loading and restores them only on dashboard return',async()=>{
+ const d=settings();const calls=[];
+ d.ctx.setDashboardCameraRequestsPaused=paused=>calls.push(paused?'pause':'resume');
+ d.ctx.loadSettingsForm=async()=>calls.push('load');
+ d.route('#/settings/printers');await settle();assert.deepEqual(calls,['pause','load']);
+ d.route('#/settings/general');assert.equal(calls.at(-1),'pause');
+ d.route('#/settings/printer/1');await settle();assert.equal(calls.at(-1),'pause');
+ d.route('#/');assert.equal(calls.at(-1),'resume');
 });

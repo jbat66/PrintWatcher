@@ -32,7 +32,7 @@ function dashboard() {
         }
     }
     const ctx = {
-        hidePrinterWhenUnreachable: false,
+        hidePrinterWhenUnreachable: false, dashboardCamerasArePaused:()=>false,
         window: {AudioContext: Context, addEventListener() {}},
         document: {
             body: {classList}, getElementById: element,
@@ -247,7 +247,7 @@ test('a late fullscreen request is adopted by a newly focused mobile camera', as
 
 test('a recovered camera becomes visible after an earlier failed image request', () => {
     const app=fs.readFileSync(__dirname+'/app.js','utf8');
-    const ctx={};vm.createContext(ctx);
+    const ctx={dashboardCamerasArePaused:()=>false};vm.createContext(ctx);
     vm.runInContext(app.slice(app.indexOf('function webcamRecovered('),app.indexOf('function webcamSrc(')),ctx);
     const placeholder={style:{display:'flex'}}, beside={style:{display:'none'}};
     let uncollapsed=false;
@@ -485,7 +485,7 @@ test('hiding a printer stops its running diagnostics',()=>{
 test('small plate previews retry after failure and hide broken-image text',()=>{
  const app=fs.readFileSync(__dirname+'/app.js','utf8');
  const preview={src:'',closest:()=>({dataset:{printerId:'3'}})};
- const ctx={pollCounter:0,document:{querySelectorAll:selector=>selector==='.thumb-beside img'?[preview]:[]}};
+ const ctx={dashboardCamerasArePaused:()=>false,pollCounter:0,document:{querySelectorAll:selector=>selector==='.thumb-beside img'?[preview]:[]}};
  vm.createContext(ctx);vm.runInContext(app.slice(app.indexOf('function refreshSnapshots()'),app.indexOf('// Webcam mode -')),ctx);
  ctx.refreshSnapshots();assert.equal(preview.src,'/api/thumbnail/3?t=1');
  ctx.refreshSnapshots();assert.equal(preview.src,'/api/thumbnail/3?t=2');
@@ -646,4 +646,26 @@ test('unreachable-card hiding defaults off and keeps reachable error/paused/idle
  }
  printer.status=null;assert.equal(d.ctx.isPrinterCardVisible(printer),false);
  printer.config.enabled=false;printer.status={state:'idle'};assert.equal(d.ctx.isPrinterCardVisible(printer),false);
+});
+
+
+test('settings pause prevents periodic snapshot and thumbnail requests',()=>{
+ const d=dashboard(),app=fs.readFileSync(__dirname+'/app.js','utf8');
+ vm.runInContext(app.slice(app.indexOf('function dashboardCamerasArePaused('),app.indexOf('// Webcam mode -')),d.ctx);
+ let scans=0;d.ctx.document.querySelectorAll=()=>{scans++;return [];};
+ d.ctx.pollCounter=0;d.ctx.dashboardCameraRequestsPaused=()=>true;
+ d.ctx.refreshSnapshots();assert.equal(scans,0);assert.equal(d.ctx.pollCounter,0);
+ d.ctx.dashboardCameraRequestsPaused=()=>false;
+ d.ctx.refreshSnapshots();assert(scans>0);assert.equal(d.ctx.pollCounter,1);
+});
+
+
+test('status-driven thumbnail rebuilds do not issue image requests while settings is open',()=>{
+ const app=fs.readFileSync(__dirname+'/app.js','utf8');
+ const ctx={dashboardCamerasArePaused:()=>true,formatTime:()=>'',jobTimeReading:()=>'',temperatureReading:()=>'',totalWatts:()=>0,esc:String,pollCounter:0};vm.createContext(ctx);
+ vm.runInContext(app.slice(app.indexOf('function renderPrintingStats('),app.indexOf('function renderIdleStats(')),ctx);
+ const cfg={id:1},status={job:{file_name:'part.gcode'},temps:{hotend_actual:0,hotend_target:0,bed_actual:0,bed_target:0}};
+ assert(!ctx.renderPrintingStats(cfg,status,true).includes('src="/api/thumbnail/'));
+ ctx.dashboardCamerasArePaused=()=>false;
+ assert(ctx.renderPrintingStats(cfg,status,true).includes('src="/api/thumbnail/1'));
 });

@@ -57,6 +57,24 @@ class CameraMultipartDecoder {
 
 const liveCameras = new Map();
 const CAMERA_STALL_MS = 15000;
+let dashboardCamerasPaused = false;
+
+function dashboardCameraRequestsPaused() { return dashboardCamerasPaused; }
+
+function setDashboardCameraRequestsPaused(paused) {
+    if (dashboardCamerasPaused === paused) return;
+    dashboardCamerasPaused = paused;
+    // Abort streams and their watchdog/retry timers before settings API requests.
+    refreshLiveCameras();
+    if (paused) {
+        document.querySelectorAll('#dashboard .webcam-img, #dashboard .thumb-beside img, #dashboard .webcam-print-thumb').forEach(img => img.removeAttribute('src'));
+    } else if (typeof refreshSnapshots === 'function') {
+        // Refresh SNAP/PLATE immediately; LIVE was restarted above. Saved modes
+        // are never changed, so each printer returns to its previous view.
+        refreshSnapshots();
+    }
+}
+
 
 function cameraReconnectIndicator(record, visible) {
     const badge=record.img.parentElement?.querySelector('.camera-reconnecting');
@@ -74,7 +92,7 @@ function stopLiveCamera(id) {
 
 function refreshLiveCameras() {
     const images=new Map();
-    if(!document.hidden) document.querySelectorAll('.webcam-img[data-live="true"]').forEach(img=>{
+    if(!document.hidden && !dashboardCamerasPaused) document.querySelectorAll('.webcam-img[data-live="true"]').forEach(img=>{
         const id=Number(img.closest('[data-printer-id]')?.dataset.printerId);
         if(id) images.set(id,img);
     });

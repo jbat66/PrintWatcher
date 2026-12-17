@@ -122,6 +122,7 @@ function routeSettingsPage() {
     setSettingsBreadcrumb(editor, true);
     document.getElementById('dashboard').hidden = settingsPageActive;
     document.getElementById('settings-page').hidden = !settingsPageActive;
+    setDashboardCameraRequestsPaused(settingsPageActive);
     if (!settingsPageActive) {
         settingsPageRequest++;
         if (wasActive) window.scrollTo(0, dashboardScrollBeforeSettings);

@@ -521,7 +521,12 @@ async function bulkPower(action) {
     } catch (e) { netFail('Failed to change power state.'); }
 }
 
+function dashboardCamerasArePaused() {
+    return typeof dashboardCameraRequestsPaused === 'function' && dashboardCameraRequestsPaused();
+}
+
 function refreshSnapshots() {
+    if (dashboardCamerasArePaused()) return;
     pollCounter++;
     document.querySelectorAll('.webcam-img').forEach(img => {
         const id = img.closest('[data-printer-id]')?.dataset.printerId;
@@ -589,6 +594,7 @@ function setWebcamMode(printerId, mode) {
 }
 
 function webcamError(img, isPrinting, tryThumb, hasCamera, mode) {
+    if (dashboardCamerasArePaused()) return;
     const container = img.parentElement;
     img.style.display = 'none';
     container.querySelector('.webcam-placeholder').style.display = 'flex';
@@ -654,6 +660,7 @@ function webcamError(img, isPrinting, tryThumb, hasCamera, mode) {
 // non-error case, where it's a harmless no-op (everything's already in the
 // state it's setting).
 function webcamRecovered(img) {
+    if (dashboardCamerasArePaused()) return;
     // A failed request hides this image. Restoring only the placeholder leaves
     // a recovered stream invisible in both the card and enlarged view.
     img.style.display = '';
@@ -781,6 +788,7 @@ function renderMaintenanceCard(printer) {
 }
 
 function renderPrinterCard(printer) {
+    const cameraRequestsActive = !dashboardCamerasArePaused();
     const cfg = printer.config;
     if (cfg.enabled === false) return '';
     if (cfg.maintenance) return renderMaintenanceCard(printer);
@@ -872,7 +880,7 @@ function renderPrinterCard(printer) {
                 ${sectionHidden ? '' : `
                 <div class="webcam-wrapper${focusedPrinterID === cfg.id ? ' camera-focused' : ''}">
                     <div class="webcam-container ${camAttempt ? (isPlate || isPrinting || hasCamera ? '' : 'webcam-idle') : 'webcam-collapsed'}">
-                        <img class="webcam-img" onclick="toggleCameraFocus(${cfg.id})" onkeydown="cameraFocusKey(event,${cfg.id})" tabindex="${wcMode === 'live' ? 0 : -1}" role="${wcMode === 'live' ? 'button' : 'img'}" aria-label="${wcMode === 'live' ? 'Expand live camera; click or tap to toggle' : 'Webcam'}" data-has-camera="${!!hasCamera}" data-live="${wcMode === 'live' && camAttempt}" ${camAttempt && wcMode !== 'live' ? `src="${webcamSrc(cfg.id, wcMode)}"` : ''} alt="Webcam" onerror="webcamError(this,${isPrinting},${tryThumb},${!!hasCamera},'${wcMode}')" onload="webcamRecovered(this)">
+                        <img class="webcam-img" onclick="toggleCameraFocus(${cfg.id})" onkeydown="cameraFocusKey(event,${cfg.id})" tabindex="${wcMode === 'live' ? 0 : -1}" role="${wcMode === 'live' ? 'button' : 'img'}" aria-label="${wcMode === 'live' ? 'Expand live camera; click or tap to toggle' : 'Webcam'}" data-has-camera="${!!hasCamera}" data-live="${wcMode === 'live' && camAttempt}" ${cameraRequestsActive && camAttempt && wcMode !== 'live' ? `src="${webcamSrc(cfg.id, wcMode)}"` : ''} alt="Webcam" onerror="webcamError(this,${isPrinting},${tryThumb},${!!hasCamera},'${wcMode}')" onload="webcamRecovered(this)">
                         <div class="webcam-placeholder" style="display:none">
                             <img class="webcam-print-thumb" style="display:none" alt="">
                             <span class="webcam-placeholder-text" data-field="webcam-placeholder-text">${(state === 'offline' && !hasCamera) ? 'No camera' : 'Camera Unreachable'}</span>
@@ -902,6 +910,7 @@ function renderPrinterCard(printer) {
 }
 
 function renderPrintingStats(cfg, status, hasRealCam) {
+    const cameraRequestsActive = !dashboardCamerasArePaused();
     const job = status.job;
     const progress = Math.round(job.progress || 0);
     const elapsed = formatTime(job.elapsed_secs);
@@ -940,7 +949,7 @@ function renderPrintingStats(cfg, status, hasRealCam) {
                 </div>
             </div>
             ${hasRealCam ? `<div class="thumb-beside">
-                <img src="/api/thumbnail/${cfg.id}?t=${pollCounter}" alt="" onload="this.parentElement.style.display='flex'" onerror="this.parentElement.style.display='none'">
+                <img ${cameraRequestsActive ? `src="/api/thumbnail/${cfg.id}?t=${pollCounter}"` : ''} alt="" onload="this.parentElement.style.display='flex'" onerror="this.parentElement.style.display='none'">
             </div>` : ''}
         </div>
         <div class="stat-rows">

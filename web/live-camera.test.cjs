@@ -5,7 +5,7 @@ const vm=require('node:vm');
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
 function fixture() {
     const timers=new Map(),events={},revoked=[],badges=[{hidden:true},{hidden:true}];let timerID=0;
-    const images=badges.map((badge,i)=>({src:'',parentElement:{querySelector:()=>badge},closest:()=>({dataset:{printerId:String(i+1)}})}));
+    const images=badges.map((badge,i)=>({src:'',removeAttribute(name){if(name==='src')this.src='';},parentElement:{querySelector:()=>badge},closest:()=>({dataset:{printerId:String(i+1)}})}));
     const ctx={TextEncoder,TextDecoder,Uint8Array,Blob,AbortController,Date,console:{debug(){}},
         URL:{createObjectURL:()=>`blob:${++timerID}`,revokeObjectURL:url=>revoked.push(url)},
         setTimeout:(callback,delay)=>{const id=++timerID;timers.set(id,{callback,delay});return id;},clearTimeout:id=>timers.delete(id),
@@ -78,4 +78,27 @@ test('fetch camera transport decodes binary responses using the explicit framing
     assert.equal(calls,1);assert.match(f.images[0].src,/^blob:/);
     assert.equal([...f.timers.values()].filter(t=>t.delay===2000).length,1);
     f.ctx.stopLiveCamera(1);
+});
+
+
+test('settings aborts streams and retries; lifecycle events cannot restart them until dashboard return',async()=>{
+ const f=fixture();const signals=[];let snapshotRefreshes=0;
+ f.ctx.refreshSnapshots=()=>snapshotRefreshes++;
+ f.ctx.fetch=(_url,options)=>{signals.push(options.signal);return new Promise((_resolve,reject)=>options.signal.addEventListener('abort',()=>reject(Error('aborted'))));};
+ f.ctx.refreshLiveCameras();assert.equal(signals.length,2);
+ f.ctx.setDashboardCameraRequestsPaused(true);await settle();
+ assert(signals.every(s=>s.aborted));assert.equal(f.records().size,0);assert.equal(f.timers.size,0);
+ f.events.pageshow();f.events.online();f.events.visibilitychange();f.ctx.refreshLiveCameras();
+ assert.equal(signals.length,2);assert.equal(snapshotRefreshes,0);
+ f.ctx.setDashboardCameraRequestsPaused(false);assert.equal(signals.length,4);assert.equal(f.records().size,2);assert.equal(snapshotRefreshes,1);
+ // Repeated routing within the same view must not duplicate streams.
+ f.ctx.setDashboardCameraRequestsPaused(false);assert.equal(signals.length,4);assert.equal(snapshotRefreshes,1);
+ f.ctx.setDashboardCameraRequestsPaused(true);await settle();assert.equal(f.timers.size,0);
+});
+
+test('settings pause clears pending retry timers without starting more requests',async()=>{
+ const f=fixture();f.ctx.refreshLiveCameras();await settle();
+ assert([...f.timers.values()].some(t=>t.delay===2000));
+ f.ctx.setDashboardCameraRequestsPaused(true);assert.equal(f.timers.size,0);assert.equal(f.records().size,0);
+ f.ctx.refreshLiveCameras();assert.equal(f.records().size,0);
 });

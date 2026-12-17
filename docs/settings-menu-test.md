@@ -30,3 +30,7 @@ Starting with v2026.12.17.3, all settings use PrintSpy-style grouped cards, roun
 Add/Edit printer, camera, plug, and slicer target are full settings pages rather than popups. Their breadcrumbs identify the edited item, for example **Settings > Printers > Core One +**, and link back to the relevant list. Direct links and browser history work for each editor. Cancel returns to the parent list without saving. New slicer-target credentials still remain visible after creation so they can be copied, as before.
 
 The PrintWatcher logo and name link to `#/`, returning to the main dashboard from settings or an editor. The gear remains the settings entry point; no account dropdown or newer PrintSpy settings were added.
+
+## Camera viewing while in settings
+
+Dashboard LIVE streams and their reconnect timers are paused before settings requests begin. SNAP/PLATE refreshes also pause, including image requests from dashboard card rebuilds while settings is open. Returning through the breadcrumb, brand link, or browser history resumes viewing in each printer’s saved LIVE/SNAP/PLATE mode, with an immediate refresh. Printer polling, status updates, and alert sounds continue. This pause affects browser viewing only, not printer-side cameras or notification snapshots.

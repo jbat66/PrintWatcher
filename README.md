@@ -135,7 +135,7 @@ Each completed test change needs a new date-based `VERSION` and matching annotat
 
 ### Settings menu preview
 
-The `codex/testmenu` branch reorganizes the existing settings into a full page with a sidebar and **Dashboard > Settings** breadcrumb. It retains the dashboard gear, all current settings, and the existing edit dialogs. No newer PrintSpy settings or account dropdown are added.
+The `codex/testmenu` branch reorganizes the existing settings into a full page with a sidebar and **Dashboard > Settings** breadcrumb. It retains the dashboard gear and all current settings, with full-page editors, named breadcrumbs, grouped cards, and switches. The logo and name also return to the dashboard. No newer PrintSpy settings or account dropdown are added.
 
 To try it in Unraid, use `ghcr.io/jbat66/printwatcher:testmenu`. Stable `:latest` and the separate camera test `:test` channel are unchanged. See the [preview guide](docs/settings-menu-test.md).
 

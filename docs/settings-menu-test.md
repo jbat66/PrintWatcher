@@ -6,19 +6,27 @@ Open Settings with the existing dashboard gear. The breadcrumb **Dashboard > Set
 
 The sidebar groups only existing PrintWatcher settings:
 
-- **Printers:** printer list, ordering, maintenance, and existing Add/Edit dialogs.
+- **Printers:** printer list, ordering, maintenance, and Add/Edit pages.
 - **Plugs & Cameras:** Tasmota plugs, HTTP/RTSP cameras, and slicer print targets.
 - **General:** existing global polling, snapshots, history, power, thermal, and debug settings.
 - **Notifications:** existing Pushover settings, custom messages, checkpoints, and delays.
 - **Integrations:** MQTT broker/state publishing and dashboard status API.
 - **Account & Backup:** password, users, and YAML export/import.
 
-Existing per-printer notification sounds and limits, camera restart credentials, supported printer types, and all other settings remain in their existing edit dialogs. Switching sidebar sections keeps unsaved form values. Save uses the same APIs; returning to the dashboard does not save unsaved edits.
+Existing per-printer notification sounds and limits, camera restart credentials, supported printer types, and all other settings remain in their corresponding edit pages. Switching sidebar sections keeps unsaved form values. Save uses the same APIs; returning to the dashboard does not save unsaved edits.
 
-No PrintSpy account dropdown, extra settings, or newer features were imported. The settings shell is based on the section structure in [PrintSpy](https://github.com/ccmpbll/printspy/blob/main/web/settings.js). The live reference required authentication, so its public source was used for the comparison.
+No PrintSpy account dropdown, extra settings, or newer features were imported. The settings shell is based on the section structure in [PrintSpy](https://github.com/ccmpbll/printspy/blob/main/web/settings.js). The live reference required authentication, so its public source was used for the initial comparison; the logged-in live screens were inspected for the subsequent styling update.
 
 The testmenu publishing workflow publishes only `:testmenu` and the exact version, and creates a GitHub prerelease. It does not move stable `:latest` or the separate camera-test `:test` image. The initial Git `testmenu` tag stays fixed; future preview image updates use fresh version tags.
 
 ## Hide unreachable printer cards
 
 Under General, **Hide Printer Card when a printer is unreachable** defaults to off. When enabled, cards in `offline` or `disconnected` state (including printers without an initial status) disappear. Polling and printer configuration are unchanged; live status updates restore a card when it reconnects. An individually hidden printer always stays hidden and is not polled, regardless of this global option. Turning the global option off restores the normal individual visibility rules. The option is saved in settings and included in YAML backups.
+
+## Updated settings appearance
+
+Starting with v2026.12.17.3, all settings use PrintSpy-style grouped cards, rounded controls, pill navigation, and native checkbox switches. Printer type and smart-plug connection mode use segmented buttons backed by the original select fields. Existing options, validation, saved values, and API handlers are retained.
+
+Add/Edit printer, camera, plug, and slicer target are full settings pages rather than popups. Their breadcrumbs identify the edited item, for example **Settings > Printers > Core One +**, and link back to the relevant list. Direct links and browser history work for each editor. Cancel returns to the parent list without saving. New slicer-target credentials still remain visible after creation so they can be copied, as before.
+
+The PrintWatcher logo and name link to `#/`, returning to the main dashboard from settings or an editor. The gear remains the settings entry point; no account dropdown or newer PrintSpy settings were added.

@@ -1176,7 +1176,7 @@ function notifySoundOptionsHTML() {
 function notifyCustomizeHTML(t) {
     const c = NOTIFY_CUSTOMIZE[t];
     return `
-        <details style="margin-left:1.75rem;margin-top:0.25rem">
+        <details class="settings-customize">
             <summary>Customize</summary>
             <div class="form-group">
                 <label for="setting-notify-${t}-title">Title</label>
@@ -1207,7 +1207,7 @@ function notifyCustomizeHTML(t) {
             </div>` : ''}
             <div class="form-group">
                 <label style="display:flex;align-items:center;gap:0.5rem;font-weight:normal">
-                    <input type="checkbox" id="setting-notify-${t}-high-priority" style="width:auto">
+                    <input type="checkbox" role="switch" id="setting-notify-${t}-high-priority" style="width:auto">
                     High priority
                 </label>
             </div>
@@ -1321,7 +1321,8 @@ function populatePlugPrinterOptions(selectedId) {
         .join('');
 }
 
-function openAddSmartPlugModal() {
+function openAddSmartPlugModal(fromSettingsRoute = false) {
+    if (!fromSettingsRoute) return openSettingsEditor('plug', 'new');
     document.getElementById('smartplug-modal-title').textContent = 'Add smart plug';
     document.getElementById('plug-id').value = '';
     document.getElementById('plug-mode').value = 'http';
@@ -1335,7 +1336,8 @@ function openAddSmartPlugModal() {
     document.getElementById('smartplug-modal').classList.add('active');
 }
 
-function openEditSmartPlugModal(id) {
+function openEditSmartPlugModal(id, fromSettingsRoute = false) {
+    if (!fromSettingsRoute) return openSettingsEditor('plug', id);
     const plug = smartPlugs.find(p => p.id === id);
     if (!plug) return;
     document.getElementById('smartplug-modal-title').textContent = 'Edit smart plug';
@@ -1430,7 +1432,8 @@ function populateIngestKeyPrinterOptions(selectedId) {
         .join('');
 }
 
-function openAddIngestKeyModal() {
+function openAddIngestKeyModal(fromSettingsRoute = false) {
+    if (!fromSettingsRoute) return openSettingsEditor('target', 'new');
     document.getElementById('ingestkey-modal-title').textContent = 'Add slicer print target';
     document.getElementById('ingestkey-id').value = '';
     populateIngestKeyPrinterOptions(null);
@@ -1441,7 +1444,8 @@ function openAddIngestKeyModal() {
     document.getElementById('ingestkey-modal').classList.add('active');
 }
 
-function openEditIngestKeyModal(id) {
+function openEditIngestKeyModal(id, fromSettingsRoute = false) {
+    if (!fromSettingsRoute) return openSettingsEditor('target', id);
     const target = ingestKeys.find(t => t.id === id);
     if (!target) return;
     document.getElementById('ingestkey-modal-title').textContent = 'Edit slicer print target';
@@ -1551,7 +1555,8 @@ function resetPrusaCameraFields(saved,refreshSaved=false,accessSaved=saved) {
     document.getElementById('camera-prusa-clear').checked=false;
 }
 
-function openAddCameraModal() {
+function openAddCameraModal(fromSettingsRoute = false) {
+    if (!fromSettingsRoute) return openSettingsEditor('camera', 'new');
     document.getElementById('camera-modal-title').textContent = 'Add camera';
     document.getElementById('camera-id').value = '';
     document.getElementById('camera-url').value = '';
@@ -1562,7 +1567,8 @@ function openAddCameraModal() {
     document.getElementById('camera-modal').classList.add('active');
 }
 
-function openEditCameraModal(id) {
+function openEditCameraModal(id, fromSettingsRoute = false) {
+    if (!fromSettingsRoute) return openSettingsEditor('camera', id);
     const cam = cameras.find(c => c.id === id);
     if (!cam) return;
     document.getElementById('camera-modal-title').textContent = 'Edit camera';
@@ -1577,7 +1583,7 @@ function openEditCameraModal(id) {
     document.getElementById('camera-hmirror').checked = false;
     document.getElementById('camera-vflip').checked = false;
     if (!isRTSP) fetch(`/api/cameras/${id}/settings`).then(r => r.ok ? r.json() : null).then(s => {
-        if (!s) return;
+        if (!s || String(document.getElementById('camera-id').value) !== String(id)) return;
         document.getElementById('camera-hmirror').checked = !!s.hmirror;
         document.getElementById('camera-vflip').checked = !!s.vflip;
         if (s.resolution !== undefined) document.getElementById('camera-resolution').value = s.resolution;
@@ -1801,7 +1807,8 @@ function onPrinterTypeChange() {
     }
 }
 
-function openAddModal() {
+function openAddModal(fromSettingsRoute = false) {
+    if (!fromSettingsRoute) return openSettingsEditor('printer', 'new');
     editModalReq++;
     document.getElementById('modal-title').textContent = 'Add printer';
     document.getElementById('printer-id').value = '';
@@ -1827,7 +1834,8 @@ function openAddModal() {
 
 let editModalReq = 0;
 
-async function openEditModal(id) {
+async function openEditModal(id, fromSettingsRoute = false) {
+    if (!fromSettingsRoute) return openSettingsEditor('printer', id);
     const req = ++editModalReq;
     const printer = printers.find(p => p.config.id === id);
     if (!printer) return;

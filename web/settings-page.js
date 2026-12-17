@@ -2,17 +2,79 @@
 const SETTINGS_SECTIONS = ['printers', 'devices', 'general', 'notifications', 'integrations', 'account'];
 let settingsPageActive = false;
 let settingsPageRequest = 0;
+let settingsEditorRouteActive = false;
 let dashboardScrollBeforeSettings = 0;
+const SETTINGS_EDITORS = {
+    printer: {section: 'printers', modal: 'printer-modal', name: 'printer-name', title: 'Printer', add: 'Add printer', load: () => fetchPrinters(), records: () => printers, id: p => p.config.id, create: () => openAddModal(true), edit: id => openEditModal(id, true)},
+    plug: {section: 'devices', modal: 'smartplug-modal', name: 'plug-label', title: 'Smart plug', add: 'Add smart plug', load: () => loadSmartPlugs(), records: () => smartPlugs, id: p => p.id, create: () => openAddSmartPlugModal(true), edit: id => openEditSmartPlugModal(id, true)},
+    camera: {section: 'devices', modal: 'camera-modal', name: 'camera-name', title: 'Camera', add: 'Add camera', load: () => loadCameras(), records: () => cameras, id: p => p.id, create: () => openAddCameraModal(true), edit: id => openEditCameraModal(id, true)},
+    target: {section: 'devices', modal: 'ingestkey-modal', name: 'ingestkey-label', title: 'Slicer print target', add: 'Add slicer print target', load: () => loadIngestKeys(), records: () => ingestKeys, id: p => p.id, create: () => openAddIngestKeyModal(true), edit: id => openEditIngestKeyModal(id, true)},
+};
+
+function settingsEditorFromHash(hash) {
+    const match = /^#\/settings\/(printer|plug|camera|target)\/(new|[1-9][0-9]*)\/?$/.exec(hash);
+    return match ? {kind: match[1], id: match[2]} : null;
+}
 
 function settingsSectionFromHash(hash) {
+    const editor = settingsEditorFromHash(hash);
+    if (editor) return SETTINGS_EDITORS[editor.kind].section;
     const match = /^#\/settings(?:\/([^/?]+))?\/?$/.exec(hash);
     if (!match) return null;
     return SETTINGS_SECTIONS.includes(match[1]) ? match[1] : 'printers';
 }
 
 function openSettings() {
+    const editor = settingsEditorFromHash(location.hash);
+    if (editor) {
+        location.hash = '#/settings/' + SETTINGS_EDITORS[editor.kind].section;
+        return;
+    }
     if (settingsPageActive) return reloadSettingsPage();
     location.hash = '#/settings/printers';
+}
+
+function openSettingsEditor(kind, id) {
+    location.hash = `#/settings/${kind}/${id}`;
+}
+
+function setSettingsBreadcrumb(editor, loading = false) {
+    const crumb = document.getElementById('settings-breadcrumb');
+    if (!editor) {
+        crumb.innerHTML = '<a href="#/">Dashboard</a><span aria-hidden="true">›</span><span aria-current="page">Settings</span>';
+        return;
+    }
+    const config = SETTINGS_EDITORS[editor.kind];
+    const sectionName = config.section === 'printers' ? 'Printers' : 'Plugs & Cameras';
+    const name = editor.id === 'new' ? config.add : loading ? config.title : document.getElementById(config.name).value || config.title;
+    crumb.innerHTML = `<a href="#/settings/printers">Settings</a><span aria-hidden="true">›</span><a href="#/settings/${config.section}">${sectionName}</a><span aria-hidden="true">›</span><span aria-current="page"></span>`;
+    crumb.lastElementChild.textContent = name;
+}
+
+async function loadSettingsEditor(editor, request) {
+    const config = SETTINGS_EDITORS[editor.kind];
+    const status = document.getElementById('settings-load-status');
+    status.textContent = 'Loading settings…';
+    try {
+        // Printer assignments and existing record lists are also needed by direct links.
+        await fetchPrinters();
+        if (request !== settingsPageRequest) return;
+        if (editor.kind !== 'printer') await config.load();
+        if (request !== settingsPageRequest) return;
+        if (editor.id !== 'new' && !config.records().some(p => String(config.id(p)) === editor.id)) throw Error('missing');
+        if (editor.id === 'new') config.create(); else await config.edit(Number(editor.id));
+        if (request !== settingsPageRequest) return;
+        document.getElementById(config.modal).hidden = false;
+        document.getElementById('settings-editor').hidden = false;
+        status.textContent = '';
+        setSettingsBreadcrumb(editor);
+        syncSettingsSegments();
+        document.getElementById(config.name).focus({preventScroll: true});
+    } catch (error) {
+        if (request !== settingsPageRequest) return;
+        status.textContent = 'Unable to load this item. Return to its settings list and try again.';
+        document.getElementById('settings-retry').hidden = false;
+    }
 }
 
 function settingsPageSaved() {
@@ -20,6 +82,11 @@ function settingsPageSaved() {
 }
 
 async function reloadSettingsPage() {
+    const editor = settingsEditorFromHash(location.hash);
+    if (editor) {
+        document.getElementById('settings-retry').hidden = true;
+        return loadSettingsEditor(editor, ++settingsPageRequest);
+    }
     const request = ++settingsPageRequest;
     const panels = document.getElementById('settings-panels');
     const status = document.getElementById('settings-load-status');
@@ -42,10 +109,17 @@ async function reloadSettingsPage() {
 }
 
 function routeSettingsPage() {
+    const editor = settingsEditorFromHash(location.hash);
+    const wasEditor = settingsEditorRouteActive;
+    settingsEditorRouteActive = !!editor;
     const section = settingsSectionFromHash(location.hash);
     const wasActive = settingsPageActive;
     settingsPageActive = section !== null;
     closeModal();
+    document.getElementById('settings-editor').hidden = true;
+    Object.values(SETTINGS_EDITORS).forEach(config => { document.getElementById(config.modal).hidden = true; });
+    document.getElementById('settings-retry').hidden = true;
+    setSettingsBreadcrumb(editor, true);
     document.getElementById('dashboard').hidden = settingsPageActive;
     document.getElementById('settings-page').hidden = !settingsPageActive;
     if (!settingsPageActive) {
@@ -75,8 +149,56 @@ function routeSettingsPage() {
     document.getElementById('settings-heading').focus({preventScroll: true});
     // Switching tabs preserves edits in the existing forms; only entering or
     // returning from a saved edit dialog reloads their server values.
-    if (!wasActive) reloadSettingsPage();
+    if (editor) {
+        document.getElementById('settings-panels').hidden = true;
+        loadSettingsEditor(editor, ++settingsPageRequest);
+    } else if (!wasActive || wasEditor) reloadSettingsPage();
+}
+
+function syncSettingsSegments() {
+    document.querySelectorAll('[data-settings-select]').forEach(button => {
+        const active = document.getElementById(button.dataset.settingsSelect).value === button.dataset.value;
+        button.classList.toggle('active', active);
+        button.setAttribute('aria-pressed', String(active));
+    });
+}
+
+function enhanceSettingsControls() {
+    // Keep Test connection next to the connection fields, with Save/Cancel below.
+    const testButton = document.getElementById('test-btn');
+    testButton.classList.add('settings-wide');
+    document.getElementById('test-result').after(testButton);
+
+    for (const id of ['printer-type', 'plug-mode']) {
+        const select = document.getElementById(id);
+        const group = document.createElement('div');
+        group.className = 'settings-segments';
+        group.setAttribute('role', 'group');
+        group.setAttribute('aria-label', id === 'printer-type' ? 'Type' : 'Connection');
+        for (const option of select.options) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'btn';
+            button.textContent = option.textContent;
+            button.dataset.settingsSelect = id;
+            button.dataset.value = option.value;
+            button.addEventListener('click', () => {
+                select.value = option.value;
+                select.dispatchEvent(new Event('change', {bubbles: true}));
+                syncSettingsSegments();
+            });
+            group.appendChild(button);
+        }
+        select.hidden = true;
+        select.after(group);
+    }
+    document.querySelectorAll('#settings-page input[type="checkbox"]').forEach(input => {
+        input.setAttribute('role', 'switch');
+        const row = input.closest('.form-group');
+        if (row) row.classList.add('settings-switch-row');
+    });
 }
 
 window.addEventListener('hashchange', routeSettingsPage);
+enhanceSettingsControls();
 routeSettingsPage();

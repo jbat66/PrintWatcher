@@ -8,9 +8,9 @@ const settle = () => new Promise(resolve => setImmediate(resolve));
 function settings(hash = '#/') {
     const nodes = new Map();
     const node = id => {
-        if (!nodes.has(id)) nodes.set(id, {hidden: true, textContent: '', focus() {}, attributes: {},
+        if (!nodes.has(id)) nodes.set(id, {hidden: true, textContent: '', value:'', innerHTML:'', lastElementChild:{textContent:''}, options:[], after(){}, appendChild(){}, focus() {}, attributes: {},
             setAttribute(k, v) { this.attributes[k] = v; }, removeAttribute(k) { delete this.attributes[k]; },
-            classList: {toggle() {}}});
+            classList: {toggle() {}, add() {}}});
         return nodes.get(id);
     };
     const names = ['printers', 'devices', 'general', 'notifications', 'integrations', 'account'];
@@ -18,10 +18,16 @@ function settings(hash = '#/') {
     const panels = names.map(name => Object.assign(node('panel-' + name), {dataset: {settingsPanel: name}}));
     const listeners = {}, scrolls = [];
     let loads = 0, closes = 0;
-    const ctx = {location: {hash}, document: {getElementById: node, querySelectorAll: selector => selector.includes('panel') ? panels : links},
+    const ctx = {location: {hash}, document: {getElementById: node, createElement: () => node('created'), querySelectorAll: selector => selector === '[data-settings-panel]' ? panels : selector === '[data-settings-tab]' ? links : []},
         window: {scrollY: 120, scrollTo(...args) { scrolls.push(args); }, addEventListener(name, fn) { listeners[name] = fn; }},
         closeModal() { closes++; }, closeCameraFocus() {}, closePrinterZoom() {},
-        loadSettingsForm: async () => { loads++; }, fetchPrinters: async () => {}, renderSettingsPrinterList() {}};
+        loadSettingsForm: async () => { loads++; }, fetchPrinters: async () => {}, renderSettingsPrinterList() {},
+        printers:[{config:{id:1}}], smartPlugs:[{id:2}], cameras:[{id:3}], ingestKeys:[{id:4}],
+        loadSmartPlugs:async()=>{},loadCameras:async()=>{},loadIngestKeys:async()=>{},
+        openAddModal:()=>{node('printer-name').value='';},openEditModal:async()=>{node('printer-name').value='Core One +';},
+        openAddSmartPlugModal:()=>{},openEditSmartPlugModal:()=>{node('plug-label').value='Plug';},
+        openAddCameraModal:()=>{},openEditCameraModal:()=>{node('camera-name').value='Camera';},
+        openAddIngestKeyModal:()=>{},openEditIngestKeyModal:()=>{node('ingestkey-label').value='Target';}};
     vm.createContext(ctx);
     vm.runInContext(source, ctx);
     return {ctx, node, links, panels, scrolls, loads: () => loads, closes: () => closes,
@@ -92,4 +98,46 @@ test('existing settings retain their forms, gear, and six-section grouping', () 
         const panel = html.split(`data-settings-panel="${group}"`)[1].split('</section>')[0];
         for (const field of fields) assert(panel.includes(`id="${field}"`), field);
     }
+});
+
+
+test('printer editor is a full page with named breadcrumbs; Cancel returns to Printers', async()=>{
+ const d=settings('#/settings/printer/1');await settle();
+ assert.equal(d.node('settings-editor').hidden,false);
+ assert.equal(d.node('printer-modal').hidden,false);
+ assert.equal(d.node('settings-panels').hidden,true);
+ assert.match(d.node('settings-breadcrumb').innerHTML,/#\/settings\/printers/);
+ assert.equal(d.node('settings-breadcrumb').lastElementChild.textContent,'Core One +');
+ d.ctx.openSettings();assert.equal(d.ctx.location.hash,'#/settings/printers');
+ d.route(d.ctx.location.hash);await settle();assert.equal(d.node('settings-editor').hidden,true);assert.equal(d.node('settings-panels').hidden,false);
+});
+
+test('all existing device editors support direct links and safe breadcrumb names', async()=>{
+ for(const [kind,id,modal,name] of [['plug',2,'smartplug-modal','Plug'],['camera',3,'camera-modal','Camera'],['target',4,'ingestkey-modal','Target']]){
+  const d=settings(`#/settings/${kind}/${id}`);await settle();
+  assert.equal(d.node(modal).hidden,false);assert.equal(d.node('settings-breadcrumb').lastElementChild.textContent,name);
+  d.ctx.openSettings();assert.equal(d.ctx.location.hash,'#/settings/devices');
+ }
+ const d=settings('#/settings/printer/999');await settle();assert.equal(d.node('settings-editor').hidden,true);assert.match(d.node('settings-load-status').textContent,/Unable to load/);
+});
+
+test('late editor responses cannot reopen an editor after sidebar navigation',async()=>{
+ const d=settings();let finish;
+ d.ctx.fetchPrinters=()=>new Promise(resolve=>{finish=resolve;});
+ d.route('#/settings/printer/1');
+ d.ctx.fetchPrinters=async()=>{};
+ d.route('#/settings/general');finish();await settle();
+ assert.equal(d.node('settings-editor').hidden,true);
+ assert.equal(d.node('settings-panels').hidden,false);
+ assert.equal(d.node('panel-general').hidden,false);
+});
+
+test('settings checkboxes retain native fields and brand links to dashboard',()=>{
+ const html=fs.readFileSync(__dirname+'/index.html','utf8');
+ assert.match(html,/<a class="header-home" href="#\/"/);
+ for(const id of ['printer-hide','printer-hide-model','setting-hide-unreachable-printers','camera-prusa-clear','plug-hide-label'])
+  assert.match(html,new RegExp('<input type="checkbox" role="switch"[^>]*id="'+id+'"'));
+ for(const id of ['printer-modal','camera-modal','smartplug-modal','ingestkey-modal'])
+  assert.match(html,new RegExp('<section class="settings-editor-panel" id="'+id+'"'));
+ assert(html.includes('Snapmaker U1 or other Klipper'));assert(html.includes('Elegoo Centauri Carbon 2'));
 });

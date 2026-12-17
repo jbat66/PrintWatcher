@@ -91,6 +91,7 @@ test('existing settings retain their forms, gear, and six-section grouping', () 
     assert.match(html, /onclick="openSettings\(\)" title="Settings"/);
     assert.match(html, /href="#\/">Dashboard<\/a>/);
     assert(!html.includes('id="settings-modal"'));
+    assert(!html.includes('id="settings-save-status"'));
     const groups = {printers: ['settings-printer-list'], devices: ['settings-smartplug-list', 'settings-camera-list', 'settings-ingestkey-list'],
         general: ['setting-snapshot-interval', 'setting-hide-unreachable-printers', 'setting-debug-logging'], notifications: ['setting-pushover-user-key', 'setting-notify-checkpoint2-percent'],
         integrations: ['setting-mqtt-broker-url', 'setting-status-api-key'], account: ['current-password', 'settings-user-list', 'import-file']};
@@ -165,7 +166,7 @@ function saveFeedbackFixture() {
 test('successful saves flash Saved check on the correct button and restore its original label',()=>{
  const d=saveFeedbackFixture(),first=d.button(),second=d.button('Save and test');
  d.ctx.settingsPageSaved(first);assert.equal(first.textContent,'Saved ✓');assert.equal(second.textContent,'Save and test');
- assert.equal(d.node('settings-save-status').textContent,'Saved.');
+ 
  const timer=[...d.timers.values()][0];assert.equal(timer.delay,1600);timer.fn();assert.equal(first.textContent,'Save');
  d.ctx.settingsPageSaved(second);assert.equal(second.textContent,'Saved ✓');
  [...d.timers.values()].at(-1).fn();assert.equal(second.textContent,'Save and test');
@@ -174,7 +175,7 @@ test('successful saves flash Saved check on the correct button and restore its o
 test('a repeated save resets the previous flash without an old timer removing the new confirmation',()=>{
  const d=saveFeedbackFixture(),button=d.button();
  d.ctx.settingsPageSaved(button);const old=[...d.timers.values()][0];
- const captured=d.ctx.settingsSaveButton({submitter:button});assert.equal(captured,button);assert.equal(button.textContent,'Save');assert.equal(d.node('settings-save-status').textContent,'');
+ const captured=d.ctx.settingsSaveButton({submitter:button});assert.equal(captured,button);assert.equal(button.textContent,'Save');
  d.ctx.settingsPageSaved(button);old.fn();assert.equal(button.textContent,'Saved ✓');
  [...d.timers.values()].at(-1).fn();assert.equal(button.textContent,'Save');
 });
@@ -188,5 +189,5 @@ test('Save flashes only after server acceptance and never for a rejected request
  const pending=d.ctx.saveStatusAPISettings(event);assert.equal(button.textContent,'Save');
  event.submitter=null;finish(true);await pending;assert.equal(button.textContent,'Saved ✓');
  d.ctx.putSettings=async()=>false;await d.ctx.saveStatusAPISettings({preventDefault(){},submitter:button});
- assert.equal(button.textContent,'Save');assert.equal(d.timers.size,0);assert.equal(d.node('settings-save-status').textContent,'');
+ assert.equal(button.textContent,'Save');assert.equal(d.timers.size,0);
 });

@@ -1383,7 +1383,7 @@ body.printer-zoom-open #printer-list > :not(.printer-zoomed) { display: none; }
 .settings-page .settings-printer-row { flex-wrap: wrap; gap: .65rem; }
 .settings-page .settings-printer-info { min-width: 140px; overflow-wrap: anywhere; }
 .settings-page .settings-printer-actions { flex-wrap: wrap; }
-#settings-load-status:not(:empty), #settings-save-status:not(:empty) { padding: .75rem 0; color: var(--text-secondary); }
+#settings-load-status:not(:empty) { padding: .75rem 0; color: var(--text-secondary); }
 @media (max-width: 700px) {
     .settings-layout { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
     .settings-nav { position: static; flex-direction: row; overflow-x: auto; padding-bottom: .35rem; }

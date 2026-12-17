@@ -37,4 +37,4 @@ Dashboard LIVE streams and their reconnect timers are paused before settings req
 
 ## Save confirmation
 
-Settings forms that remain on screen show **Saved ✓** directly on the clicked Save button for about 1.6 seconds after the server accepts the change, then restore its normal label. The existing accessible Saved status remains available. Rejected or failed saves do not show the check mark. MQTT Save and test confirms the save separately from the existing connection-test result.
+Settings forms that remain on screen show **Saved ✓** directly on the clicked Save button for about 1.6 seconds after the server accepts the change, then restore its normal label. There is no separate Saved text below the button. Rejected or failed saves do not show the check mark. MQTT Save and test confirms the save separately from the existing connection-test result.

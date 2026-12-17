@@ -80,7 +80,6 @@ async function loadSettingsEditor(editor, request) {
 const settingsSaveFlashes = new WeakMap();
 
 function settingsSaveButton(event) {
-    document.getElementById('settings-save-status').textContent = '';
     // Capture the submitter before awaiting; currentTarget is cleared after dispatch.
     const target = event?.currentTarget;
     const button = event?.submitter || (target?.tagName === 'BUTTON' ? target : target?.querySelector('button[type="submit"]'));
@@ -94,7 +93,6 @@ function settingsSaveButton(event) {
 }
 
 function settingsPageSaved(button) {
-    document.getElementById('settings-save-status').textContent = 'Saved.';
     if (!button) return;
     const previous = settingsSaveFlashes.get(button);
     if (previous) clearTimeout(previous.timer);
@@ -121,7 +119,6 @@ async function reloadSettingsPage() {
     panels.hidden = true;
     retry.hidden = true;
     status.textContent = 'Loading settings…';
-    document.getElementById('settings-save-status').textContent = '';
     try {
         await Promise.all([loadSettingsForm(() => request === settingsPageRequest && settingsPageActive), fetchPrinters()]);
         if (request !== settingsPageRequest || !settingsPageActive) return;
@@ -172,7 +169,6 @@ function routeSettingsPage() {
             document.getElementById('settings-heading').textContent = link.textContent;
         } else link.removeAttribute('aria-current');
     });
-    document.getElementById('settings-save-status').textContent = '';
     window.scrollTo(0, 0);
     document.getElementById('settings-heading').focus({preventScroll: true});
     // Switching tabs preserves edits in the existing forms; only entering or

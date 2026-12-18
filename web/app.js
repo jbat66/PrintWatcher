@@ -2067,6 +2067,7 @@ async function savePrinter(e) {
         max_extruder_temp: parseFloat(document.getElementById('printer-max-extruder-temp').value) || 0,
         notification_sound: document.getElementById('printer-notification-sound').value,
         notification_sound_limit: Number(document.getElementById('printer-notification-sound-limit').value),
+        notification_overrides: readPrinterEventOverrides(),
         enabled: !document.getElementById('printer-hide').checked,
     };
 

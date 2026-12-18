@@ -223,20 +223,21 @@ func (h *Handler) handleStatus(w http.ResponseWriter, r *http.Request) {
 }
 
 type printerRequest struct {
-	NotificationSound      string  `json:"notification_sound"`
-	NotificationSoundLimit int     `json:"notification_sound_limit"`
-	Name                   string  `json:"name"`
-	Type                   string  `json:"type"`
-	Model                  string  `json:"model"`
-	HideModel              bool    `json:"hide_model"`
-	URL                    string  `json:"url"`
-	APIKey                 string  `json:"api_key"`
-	Username               string  `json:"username"`
-	Enabled                *bool   `json:"enabled"`
-	PollInterval           int     `json:"poll_interval"`
-	IdleTimeoutMinutes     int     `json:"idle_timeout_minutes"`
-	MaxBedTemp             float64 `json:"max_bed_temp"`
-	MaxExtruderTemp        float64 `json:"max_extruder_temp"`
+	NotificationSound      string                        `json:"notification_sound"`
+	NotificationSoundLimit int                           `json:"notification_sound_limit"`
+	NotificationOverrides  *models.NotificationOverrides `json:"notification_overrides"`
+	Name                   string                        `json:"name"`
+	Type                   string                        `json:"type"`
+	Model                  string                        `json:"model"`
+	HideModel              bool                          `json:"hide_model"`
+	URL                    string                        `json:"url"`
+	APIKey                 string                        `json:"api_key"`
+	Username               string                        `json:"username"`
+	Enabled                *bool                         `json:"enabled"`
+	PollInterval           int                           `json:"poll_interval"`
+	IdleTimeoutMinutes     int                           `json:"idle_timeout_minutes"`
+	MaxBedTemp             float64                       `json:"max_bed_temp"`
+	MaxExtruderTemp        float64                       `json:"max_extruder_temp"`
 }
 
 func (h *Handler) addPrinter(w http.ResponseWriter, r *http.Request) {
@@ -262,6 +263,10 @@ func (h *Handler) addPrinter(w http.ResponseWriter, r *http.Request) {
 		NotificationSoundLimit: req.NotificationSoundLimit,
 	}
 
+	if err := applyNotificationOverrides(&p, req.NotificationOverrides); err != nil {
+		jsonError(w, err.Error(), 400)
+		return
+	}
 	if p.NotificationSoundLimit < 0 {
 		jsonError(w, "notification sound limit must be a non-negative integer", http.StatusBadRequest)
 		return
@@ -402,9 +407,14 @@ func (h *Handler) updatePrinter(w http.ResponseWriter, r *http.Request, id int64
 		jsonError(w, "printer not found", http.StatusNotFound)
 		return
 	}
+	p.NotificationOverrides = current.NotificationOverrides
 	p.Enabled = current.Enabled
 	if req.Enabled != nil {
 		p.Enabled = *req.Enabled
+	}
+	if err := applyNotificationOverrides(&p, req.NotificationOverrides); err != nil {
+		jsonError(w, err.Error(), 400)
+		return
 	}
 	if p.NotificationSoundLimit < 0 {
 		jsonError(w, "notification sound limit must be a non-negative integer", http.StatusBadRequest)
@@ -1454,21 +1464,22 @@ type configExportIngestTarget struct {
 }
 
 type configExportPrinter struct {
-	NotificationSound      string  `yaml:"notification_sound,omitempty"`
-	NotificationSoundLimit int     `yaml:"notification_sound_limit,omitempty"`
-	Name                   string  `yaml:"name"`
-	Type                   string  `yaml:"type"`
-	Model                  string  `yaml:"model,omitempty"`
-	HideModel              bool    `yaml:"hide_model,omitempty"`
-	URL                    string  `yaml:"url"`
-	APIKey                 string  `yaml:"api_key"`
-	Username               string  `yaml:"username,omitempty"`
-	PollInterval           int     `yaml:"poll_interval"`
-	Enabled                bool    `yaml:"enabled"`
-	Maintenance            bool    `yaml:"maintenance,omitempty"`
-	IdleTimeoutMinutes     int     `yaml:"idle_timeout_minutes,omitempty"`
-	MaxBedTemp             float64 `yaml:"max_bed_temp,omitempty"`
-	MaxExtruderTemp        float64 `yaml:"max_extruder_temp,omitempty"`
+	NotificationSound      string                       `yaml:"notification_sound,omitempty"`
+	NotificationSoundLimit int                          `yaml:"notification_sound_limit,omitempty"`
+	NotificationOverrides  models.NotificationOverrides `yaml:"notification_overrides,omitempty"`
+	Name                   string                       `yaml:"name"`
+	Type                   string                       `yaml:"type"`
+	Model                  string                       `yaml:"model,omitempty"`
+	HideModel              bool                         `yaml:"hide_model,omitempty"`
+	URL                    string                       `yaml:"url"`
+	APIKey                 string                       `yaml:"api_key"`
+	Username               string                       `yaml:"username,omitempty"`
+	PollInterval           int                          `yaml:"poll_interval"`
+	Enabled                bool                         `yaml:"enabled"`
+	Maintenance            bool                         `yaml:"maintenance,omitempty"`
+	IdleTimeoutMinutes     int                          `yaml:"idle_timeout_minutes,omitempty"`
+	MaxBedTemp             float64                      `yaml:"max_bed_temp,omitempty"`
+	MaxExtruderTemp        float64                      `yaml:"max_extruder_temp,omitempty"`
 }
 
 func (h *Handler) handleConfigExport(w http.ResponseWriter, r *http.Request) {
@@ -1516,6 +1527,7 @@ func (h *Handler) handleConfigExport(w http.ResponseWriter, r *http.Request) {
 			MaxExtruderTemp:        full.MaxExtruderTemp,
 			NotificationSound:      full.NotificationSound,
 			NotificationSoundLimit: full.NotificationSoundLimit,
+			NotificationOverrides:  full.NotificationOverrides,
 		}
 	}
 
@@ -1666,6 +1678,11 @@ func (h *Handler) handleConfigImport(w http.ResponseWriter, r *http.Request) {
 			MaxExtruderTemp:        ep.MaxExtruderTemp,
 			NotificationSound:      ep.NotificationSound,
 			NotificationSoundLimit: ep.NotificationSoundLimit,
+			NotificationOverrides:  ep.NotificationOverrides,
+		}
+		if err := validateNotificationOverrides(p.NotificationOverrides); err != nil {
+			skipped = append(skipped, fmt.Sprintf("printer %q: %v", ep.Name, err))
+			continue
 		}
 		if err := h.db.CreatePrinter(&p); err != nil {
 			skipped = append(skipped, fmt.Sprintf("printer %q: %v", ep.Name, err))

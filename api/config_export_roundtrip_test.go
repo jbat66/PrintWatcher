@@ -30,6 +30,7 @@ func TestConfigExportImportRoundTrip(t *testing.T) {
 		IdleTimeoutMinutes: 30, MaxBedTemp: 110, MaxExtruderTemp: 280,
 		NotificationSound:      "Cuckoo.mp3",
 		NotificationSoundLimit: 2,
+		NotificationOverrides:  models.NotificationOverrides{Enabled: true, Events: map[string]string{"notify_on_complete": "0", "notify_checkpoint1_percent": "100", "notify_checkpoint1_delay_seconds": "12"}},
 	}
 	if err := src.CreatePrinter(&p); err != nil {
 		t.Fatal(err)
@@ -149,6 +150,10 @@ func TestConfigExportImportRoundTrip(t *testing.T) {
 		t.Errorf("ingest target did not round-trip: %+v", targets[0])
 	}
 
+	roundTripPrinters, _ := dst.ListPrinters()
+	if len(roundTripPrinters) != 1 || !roundTripPrinters[0].NotificationOverrides.Enabled || roundTripPrinters[0].NotificationOverrides.Events["notify_checkpoint1_delay_seconds"] != "12" {
+		t.Fatal("notification overrides did not round-trip")
+	}
 	gotSettings, err := dst.GetAllSettings()
 	if err != nil {
 		t.Fatal(err)

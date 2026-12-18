@@ -64,6 +64,11 @@ async function loadSettingsEditor(editor, request) {
         if (editor.id !== 'new' && !config.records().some(p => String(config.id(p)) === editor.id)) throw Error('missing');
         if (editor.id === 'new') config.create(); else await config.edit(Number(editor.id));
         if (request !== settingsPageRequest) return;
+        if (editor.kind === 'printer') {
+            const printer = printers.find(p => String(p.config.id) === editor.id);
+            await loadPrinterEventOverrides(printer?.config, () => request === settingsPageRequest);
+            if (request !== settingsPageRequest) return;
+        }
         document.getElementById(config.modal).hidden = false;
         document.getElementById('settings-editor').hidden = false;
         status.textContent = '';

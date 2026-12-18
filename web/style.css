@@ -1459,3 +1459,11 @@ body.printer-zoom-open #printer-list > :not(.printer-zoomed) { display: none; }
 #notification-settings-form .settings-customize[open] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem 1.25rem; padding-top: 1rem; }
 #notification-settings-form .settings-customize > .form-hint, #notification-settings-form .settings-customize > .form-group:has(input[type="checkbox"]) { grid-column: 1 / -1; }
 @media (max-width: 700px) { #notification-settings-form .settings-customize[open] { grid-template-columns: minmax(0, 1fr); } }
+
+#printer-event-options .form-group:has(> .notify-customize) { position: relative; padding: .8rem 0; border-top: 1px solid var(--border); }
+#printer-event-options .form-group:has(> .notify-customize) > label { padding-right: 7rem; flex-wrap: wrap; }
+#printer-event-options .form-group:has(> .notify-customize) > label > input[type="checkbox"] { order: -1; margin-left: 0; }
+#printer-event-options .notify-customize summary { position: absolute; top: .7rem; right: 0; }
+#printer-event-options .settings-customize[open] { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 1rem; padding-top: 1rem; }
+#printer-event-options .settings-customize > .form-hint, #printer-event-options .settings-customize > .form-group:has(input[type="checkbox"]) { grid-column: 1/-1; }
+@media(max-width:700px){ #printer-event-options .settings-customize[open] { grid-template-columns: minmax(0,1fr); } }

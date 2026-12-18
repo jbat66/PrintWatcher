@@ -262,3 +262,7 @@ PrintWatcher is in early development. If you'd like to contribute:
 ## License
 
 AGPL-3.0 — see [LICENSE](LICENSE) for details.
+
+### Per-printer notification Events
+
+Global Settings → Notifications → Events remain the default for all printers. In an individual printer editor, enable **Override Global Notification settings** to customize its Events only: enabled events, checkpoint percentages (1–100%), titles, messages, sounds, images, checkpoint delays, and high priority. The first override starts from current global values. Turning the switch off restores global inheritance while retaining the saved printer overrides. Pushover user key and app token stay global; browser alert sounds are unchanged. YAML backups include these overrides.

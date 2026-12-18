@@ -1342,18 +1342,18 @@ func (p *Poller) sendNotification(ctx context.Context, id int64, eventType, defa
 	}
 
 	title := defaultTitle
-	if custom, _ := p.db.GetSetting("notify_" + eventType + "_title"); custom != "" {
+	if custom, _ := p.printerNotifySetting(id, "notify_"+eventType+"_title"); custom != "" {
 		title = applyPlaceholders(custom, values)
 	}
 	message := defaultMessage
-	if custom, _ := p.db.GetSetting("notify_" + eventType + "_message"); custom != "" {
+	if custom, _ := p.printerNotifySetting(id, "notify_"+eventType+"_message"); custom != "" {
 		message = applyPlaceholders(custom, values)
 	}
 	priority := 0
-	if p.notifySettingBool("notify_" + eventType + "_high_priority") {
+	if p.notifySettingBool("notify_"+eventType+"_high_priority", id) {
 		priority = 1
 	}
-	sound, _ := p.db.GetSetting("notify_" + eventType + "_sound")
+	sound, _ := p.printerNotifySetting(id, "notify_"+eventType+"_sound")
 
 	// Print Started defaults to thumbnail-only (nothing's necessarily even
 	// visible on the camera yet at the very start of a print); every other
@@ -1364,7 +1364,7 @@ func (p *Poller) sendNotification(ctx context.Context, id int64, eventType, defa
 		defaultImageMode = "thumbnail"
 	}
 	imageMode := defaultImageMode
-	if v, _ := p.db.GetSetting("notify_" + eventType + "_image"); v != "" {
+	if v, _ := p.printerNotifySetting(id, "notify_"+eventType+"_image"); v != "" {
 		imageMode = v
 	}
 
@@ -1407,13 +1407,21 @@ func (p *Poller) notifyPrinterName(id int64) string {
 	return fmt.Sprintf("printer %d", id)
 }
 
-func (p *Poller) notifySettingBool(key string) bool {
-	v, err := p.db.GetSetting(key)
+func (p *Poller) notifySettingBool(key string, ids ...int64) bool {
+	id := int64(0)
+	if len(ids) > 0 {
+		id = ids[0]
+	}
+	v, err := p.printerNotifySetting(id, key)
 	return err == nil && v == "1"
 }
 
-func (p *Poller) notifySettingPercent(key string, def float64) float64 {
-	v, err := p.db.GetSetting(key)
+func (p *Poller) notifySettingPercent(key string, def float64, ids ...int64) float64 {
+	id := int64(0)
+	if len(ids) > 0 {
+		id = ids[0]
+	}
+	v, err := p.printerNotifySetting(id, key)
 	if err != nil || v == "" {
 		return def
 	}
@@ -1435,8 +1443,8 @@ func (p *Poller) seedPrintingState(id int64, status *models.PrinterStatus) {
 		return
 	}
 	progress := status.Job.Progress
-	c1 := progress >= p.notifySettingPercent("notify_checkpoint1_percent", 5)
-	c2 := progress >= p.notifySettingPercent("notify_checkpoint2_percent", 50)
+	c1 := progress >= p.notifySettingPercent("notify_checkpoint1_percent", 5, id)
+	c2 := progress >= p.notifySettingPercent("notify_checkpoint2_percent", 50, id)
 
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -1472,10 +1480,10 @@ func (p *Poller) checkCheckpoints(id int64, status *models.PrinterStatus) {
 }
 
 func (p *Poller) fireCheckpoints(id int64, job *models.JobInfo, thumbnailURL string, completed bool) {
-	en1 := p.notifySettingBool("notify_checkpoint1_enabled")
-	en2 := p.notifySettingBool("notify_checkpoint2_enabled")
-	pct1 := p.notifySettingPercent("notify_checkpoint1_percent", 5)
-	pct2 := p.notifySettingPercent("notify_checkpoint2_percent", 50)
+	en1 := p.notifySettingBool("notify_checkpoint1_enabled", id)
+	en2 := p.notifySettingBool("notify_checkpoint2_enabled", id)
+	pct1 := p.notifySettingPercent("notify_checkpoint1_percent", 5, id)
+	pct2 := p.notifySettingPercent("notify_checkpoint2_percent", 50, id)
 	progress := job.Progress
 	if completed {
 		progress = 100
@@ -1522,7 +1530,7 @@ func (p *Poller) fireCheckpoints(id int64, job *models.JobInfo, thumbnailURL str
 const MaxCheckpointDelaySeconds = 86400
 
 func (p *Poller) sendCheckpoint(id int64, eventType, message string, values map[string]string, thumbnailURL string) {
-	raw, _ := p.db.GetSetting("notify_" + eventType + "_delay_seconds")
+	raw, _ := p.printerNotifySetting(id, "notify_"+eventType+"_delay_seconds")
 	seconds, _ := strconv.Atoi(raw)
 	if seconds < 0 || seconds > MaxCheckpointDelaySeconds {
 		seconds = 0
@@ -1555,10 +1563,10 @@ func (p *Poller) notifyPrintResult(ctx context.Context, id int64, h *models.Prin
 	var eventType, title string
 	switch h.Result {
 	case "completed":
-		enabled = p.notifySettingBool("notify_on_complete")
+		enabled = p.notifySettingBool("notify_on_complete", id)
 		eventType, title = "complete", "Print complete"
 	case "failed":
-		enabled = p.notifySettingBool("notify_on_failed")
+		enabled = p.notifySettingBool("notify_on_failed", id)
 		eventType, title = "failed", "Print failed"
 	default:
 		return
@@ -1607,7 +1615,7 @@ func (p *Poller) checkErrorNotify(ctx context.Context, id int64, prevState model
 	if wasError || !isError {
 		return
 	}
-	if !p.notifySettingBool("notify_on_error") {
+	if !p.notifySettingBool("notify_on_error", id) {
 		return
 	}
 	printerName := p.notifyPrinterName(id)
@@ -1631,7 +1639,7 @@ func (p *Poller) checkPrintStartNotify(ctx context.Context, id int64, prevState 
 	if wasPrinting || !nowPrinting || status.Job == nil {
 		return
 	}
-	if !p.notifySettingBool("notify_on_start") {
+	if !p.notifySettingBool("notify_on_start", id) {
 		return
 	}
 	printerName := p.notifyPrinterName(id)
@@ -2068,4 +2076,13 @@ func (p *Poller) historyRetentionDays() int {
 		return 0
 	}
 	return n
+}
+
+func (p *Poller) printerNotifySetting(id int64, key string) (string, error) {
+	if id > 0 {
+		if printer, err := p.db.GetPrinter(id); err == nil && printer.NotificationOverrides.Enabled {
+			return printer.NotificationOverrides.Events[key], nil
+		}
+	}
+	return p.db.GetSetting(key)
 }

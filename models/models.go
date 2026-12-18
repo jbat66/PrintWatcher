@@ -55,11 +55,12 @@ type PrinterConfig struct {
 	// Per-printer overrides for auto-off/thermal-runaway (poller.go's
 	// checkAutoOff/checkThermalRunaway); global settings of the same name
 	// win if set. 0 = disabled (per-printer default).
-	IdleTimeoutMinutes     int     `json:"idle_timeout_minutes,omitempty"`
-	MaxBedTemp             float64 `json:"max_bed_temp,omitempty"`
-	MaxExtruderTemp        float64 `json:"max_extruder_temp,omitempty"`
-	NotificationSound      string  `json:"notification_sound"`
-	NotificationSoundLimit int     `json:"notification_sound_limit"`
+	IdleTimeoutMinutes     int                   `json:"idle_timeout_minutes,omitempty"`
+	MaxBedTemp             float64               `json:"max_bed_temp,omitempty"`
+	MaxExtruderTemp        float64               `json:"max_extruder_temp,omitempty"`
+	NotificationSound      string                `json:"notification_sound"`
+	NotificationSoundLimit int                   `json:"notification_sound_limit"`
+	NotificationOverrides  NotificationOverrides `json:"notification_overrides"`
 }
 
 // SmartPlug is a directly-configured Tasmota device, managed independently of

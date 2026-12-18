@@ -21,7 +21,7 @@ function settings(hash = '#/') {
     const ctx = {location: {hash}, document: {getElementById: node, createElement: () => node('created'), querySelectorAll: selector => selector === '[data-settings-panel]' ? panels : selector === '[data-settings-tab]' ? links : []},
         window: {scrollY: 120, scrollTo(...args) { scrolls.push(args); }, addEventListener(name, fn) { listeners[name] = fn; }},
         setDashboardCameraRequestsPaused() {}, closeModal() { closes++; }, closeCameraFocus() {}, closePrinterZoom() {},
-        loadSettingsForm: async () => { loads++; }, fetchPrinters: async () => {}, renderSettingsPrinterList() {},
+        loadPrinterEventOverrides:async()=>{}, loadSettingsForm: async () => { loads++; }, fetchPrinters: async () => {}, renderSettingsPrinterList() {},
         printers:[{config:{id:1}}], smartPlugs:[{id:2}], cameras:[{id:3}], ingestKeys:[{id:4}],
         loadSmartPlugs:async()=>{},loadCameras:async()=>{},loadIngestKeys:async()=>{},
         openAddModal:()=>{node('printer-name').value='';},openEditModal:async()=>{node('printer-name').value='Core One +';},
@@ -190,4 +190,30 @@ test('Save flashes only after server acceptance and never for a rejected request
  event.submitter=null;finish(true);await pending;assert.equal(button.textContent,'Saved ✓');
  d.ctx.putSettings=async()=>false;await d.ctx.saveStatusAPISettings({preventDefault(){},submitter:button});
  assert.equal(button.textContent,'Save');assert.equal(d.timers.size,0);
+});
+
+
+function printerEventsFixture() {
+ const fields=[{id:'printer-notify-complete',type:'checkbox',checked:false},{id:'printer-notify-checkpoint1-percent',type:'number',value:''},{id:'printer-notify-checkpoint1-delay',type:'number',value:''},{id:'printer-notify-complete-title',type:'text',value:''}];
+ const enabled={checked:false},options={hidden:true};
+ const ctx={document:{getElementById:id=>id==='printer-event-override'?enabled:options,querySelectorAll:()=>fields},fetch:async()=>({ok:true,json:async()=>({notify_on_complete:'1',notify_checkpoint1_percent:'98',notify_checkpoint1_delay_seconds:'9',pushover_user_key:'must-not-copy'})})};
+ vm.createContext(ctx);const code=fs.readFileSync(__dirname+'/printer-events.js','utf8');vm.runInContext(code.slice(0,code.lastIndexOf('initPrinterEvents();')),ctx);
+ return {ctx,fields,enabled,options};
+}
+
+test('printer Events start from global values but serialize only Events without Pushover credentials',async()=>{
+ const d=printerEventsFixture();await d.ctx.loadPrinterEventOverrides(null);
+ assert.equal(d.enabled.checked,false);assert.equal(d.options.hidden,true);assert.equal(d.fields[0].checked,true);assert.equal(d.fields[2].value,'9');
+ d.enabled.checked=true;d.ctx.togglePrinterEventOverrides();assert.equal(d.options.hidden,false);
+ const saved=d.ctx.readPrinterEventOverrides();assert.equal(saved.enabled,true);assert.equal(saved.events.notify_checkpoint1_delay_seconds,'9');assert.equal(saved.events.notify_on_complete,'1');assert(!('pushover_user_key' in saved.events));
+});
+
+test('saved printer Events remain independent of globals and survive disabling the switch',async()=>{
+ const d=printerEventsFixture();await d.ctx.loadPrinterEventOverrides({notification_overrides:{enabled:true,events:{notify_on_complete:'0',notify_checkpoint1_percent:'100',notify_checkpoint1_delay_seconds:'12',notify_complete_title:'Specific'}}});
+ assert.equal(d.fields[0].checked,false);assert.equal(d.fields[1].value,'100');assert.equal(d.fields[2].value,'12');assert.equal(d.fields[3].value,'Specific');
+ d.enabled.checked=false;d.ctx.togglePrinterEventOverrides();assert.equal(d.options.hidden,true);assert.equal(d.ctx.readPrinterEventOverrides().events.notify_complete_title,'Specific');
+});
+
+test('late global defaults cannot replace another printer editor values',async()=>{
+ const d=printerEventsFixture();d.fields[3].value='Keep';await d.ctx.loadPrinterEventOverrides(null,()=>false);assert.equal(d.fields[3].value,'Keep');
 });

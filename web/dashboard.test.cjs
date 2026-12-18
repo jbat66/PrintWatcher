@@ -669,3 +669,41 @@ test('status-driven thumbnail rebuilds do not issue image requests while setting
  ctx.dashboardCamerasArePaused=()=>false;
  assert(ctx.renderPrintingStats(cfg,status,true).includes('src="/api/thumbnail/1'));
 });
+
+function compactFixture(saved = null) {
+    const calls = [], classes = new Set(), button = {setAttribute(k,v){this[k]=v;}};
+    const ctx = {lsGet:()=>saved, lsSet:(...args)=>calls.push(args),
+        document:{getElementById:id=>id==='dashboard-view'?button:{classList:{toggle(k,on){if(on)classes.add(k);else classes.delete(k);}}}},
+        closeCameraFocus:()=>calls.push('camera closed'),closePrinterZoom:()=>calls.push('zoom closed'),
+        updateDashboard:()=>calls.push('render'),togglePrinterZoom:id=>calls.push(['zoom',id]),
+        esc:v=>String(v).replaceAll('<','&lt;').replaceAll('"','&quot;'),
+        stateCardClass:state=>'printer-card card-'+state,formatTime:s=>s+'s',computeETA:()=> '10:15 AM',
+        stateIdleMsgText:state=>state==='idle'?'Ready for next job':'Unable to reach printer',prevPrinterIDs:[1]};
+    vm.createContext(ctx);
+    const app=fs.readFileSync(__dirname+'/app.js','utf8');
+    vm.runInContext(app.slice(app.indexOf('// View preference belongs'),app.indexOf('function renderPrinterCard(')),ctx);
+    return {ctx,calls,classes,button};
+}
+test('compact view remembers a device-local selection and opens a normal full printer card',()=>{
+    const d=compactFixture('compact');d.ctx.syncDashboardView();
+    assert.equal(d.button.textContent,'Normal view');assert.equal(d.button['aria-pressed'],'true');
+    assert(d.classes.has('compact-printer-list'));
+    d.ctx.viewCompactPrinter(7);
+    assert.equal(d.button.textContent,'Compact view');assert.deepEqual(d.calls.at(-1),['zoom',7]);
+    assert(d.calls.some(c=>Array.isArray(c)&&c[0]==='printwatcher-dashboard-view'&&c[1]==='normal'));
+    d.ctx.toggleDashboardView();assert.equal(d.button.textContent,'Normal view');
+    const fresh=compactFixture('invalid');fresh.ctx.syncDashboardView();assert.equal(fresh.button.textContent,'Compact view');
+});
+test('compact cards show live job timing and progress without loading cameras or thumbnails',()=>{
+    const d=compactFixture();
+    const p={config:{id:1,name:'<Printer>',enabled:true},status:{state:'printing',job:{remaining_secs:120,progress:42,filament_change_in:30}}};
+    const html=d.ctx.renderCompactPrinterCard(p);
+    assert.match(html,/&lt;Printer>/);assert.match(html,/120s/);assert.match(html,/10:15 AM/);
+    assert.match(html,/42%/);assert.match(html,/Filament change: 30s/);assert.match(html,/data-alert-printer="1"/);
+    assert.doesNotMatch(html,/<img|<video|<canvas|\/api\/webcam|\/api\/snapshot|\/api\/thumbnail/);
+    p.status.state='paused';assert.match(d.ctx.renderCompactPrinterCard(p),/Paused/);
+    p.status.state='idle';assert.doesNotMatch(d.ctx.renderCompactPrinterCard(p),/120s|compact-readings/);
+    p.status.state='offline';assert.match(d.ctx.renderCompactPrinterCard(p),/Unable to reach printer/);
+    p.config.maintenance=true;assert.match(d.ctx.renderCompactPrinterCard(p),/polling paused/);
+    p.config.enabled=false;assert.equal(d.ctx.renderCompactPrinterCard(p),'');
+});

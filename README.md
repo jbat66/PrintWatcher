@@ -133,6 +133,10 @@ Pushes to `codex/prusa-camera-restart-test` run the browser and Go race tests, b
 
 Each completed test change needs a new date-based `VERSION` and matching annotated tag. Start the tag annotation with `Test release:` and push the branch and tag atomically so the workflow can verify them together. See [test release instructions](.github/TEST_RELEASES.md).
 
+### Compact dashboard
+
+Use **Compact view** in the header for small screens: each printer shows its name, status, remaining time, ETA, progress, and next filament-change timing when available. Cards use one column on phones and multiple columns on wider screens. Idle and offline cards are shorter. Pending alerts retain the bright orange background and acknowledgement controls. **View printer** switches to the normal dashboard and opens the full printer card. The selection is remembered in each browser/device; Compact does not load camera streams or thumbnails.
+
 ### Settings navigation
 
 Starting with **v2026.12.17.7**, stable PrintWatcher provides settings as a full page with a sidebar and **Dashboard > Settings** breadcrumb. It retains the dashboard gear and all current settings, with full-page editors, named breadcrumbs, grouped cards, and switches. The logo and name also return to the dashboard. No newer PrintSpy settings or account dropdown are added.

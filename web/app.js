@@ -787,7 +787,52 @@ function renderMaintenanceCard(printer) {
         </div>`;
 }
 
+// View preference belongs to this browser/device, not the shared server settings.
+let dashboardView = lsGet('printwatcher-dashboard-view') === 'compact' ? 'compact' : 'normal';
+
+function syncDashboardView() {
+    const compact = dashboardView === 'compact';
+    document.getElementById('printer-list').classList.toggle('compact-printer-list', compact);
+    const button = document.getElementById('dashboard-view');
+    button.textContent = compact ? 'Normal view' : 'Compact view';
+    button.setAttribute('aria-pressed', String(compact));
+    button.title = compact ? 'Switch to normal dashboard' : 'Switch to compact dashboard';
+}
+
+function toggleDashboardView() {
+    closeCameraFocus();
+    closePrinterZoom();
+    dashboardView = dashboardView === 'compact' ? 'normal' : 'compact';
+    lsSet('printwatcher-dashboard-view', dashboardView);
+    prevPrinterIDs = [];
+    syncDashboardView();
+    updateDashboard();
+}
+
+function viewCompactPrinter(id) {
+    if (dashboardView === 'compact') toggleDashboardView();
+    togglePrinterZoom(id);
+}
+
+function renderCompactPrinterCard(printer) {
+    const cfg = printer.config, status = printer.status;
+    if (cfg.enabled === false) return '';
+    const state = cfg.maintenance ? 'maintenance' : status?.state || 'offline';
+    const job = ['printing', 'paused'].includes(state) ? status?.job : null;
+    const label = state === 'disconnected' ? 'Disconnected' : state.charAt(0).toUpperCase() + state.slice(1);
+    const progress = Math.max(0, Math.min(100, Math.round(job?.progress || 0)));
+    const change = job?.filament_change_in;
+    const filament = Number.isFinite(change) && change >= 0 ? `<div class="compact-filament">Filament change: ${change === 0 ? '0m' : formatTime(change)} · ${computeETA(change, true)}</div>` : '';
+    return `<article class="${stateCardClass(state)} compact-printer-card" data-printer-id="${cfg.id}" data-state="${state}">
+        <div class="compact-header"><span class="printer-name">${esc(cfg.name)}</span><span class="printer-state state-${state}">${esc(label)}</span></div>
+        ${job ? `<div class="compact-readings"><div class="stat-box stat-box-remaining"><div class="stat-label">Remaining</div><div class="compact-time">${formatTime(job.remaining_secs)}</div></div><div class="stat-box"><div class="stat-label">ETA</div><div class="compact-eta">${computeETA(job.remaining_secs)}</div></div></div>
+        ${filament}<div class="compact-progress"><div class="progress-bar" role="progressbar" aria-label="Print progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progress}"><div class="progress-fill" style="width:${progress}%"></div></div><span>${progress}%</span></div>` : `<div class="compact-idle">${esc(cfg.maintenance ? 'In maintenance — polling paused' : stateIdleMsgText(state, status?.state_message || ''))}</div>`}
+        <div class="compact-actions"><span class="printer-alert" data-alert-printer="${cfg.id}"></span><button class="btn btn-sm" onclick="viewCompactPrinter(${cfg.id})" aria-label="View ${esc(cfg.name)}">View printer</button></div>
+    </article>`;
+}
+
 function renderPrinterCard(printer) {
+    if (typeof dashboardView !== 'undefined' && dashboardView === 'compact') return renderCompactPrinterCard(printer);
     const cameraRequestsActive = !dashboardCamerasArePaused();
     const cfg = printer.config;
     if (cfg.enabled === false) return '';
@@ -990,6 +1035,10 @@ function renderIdleStats(status, state) {
 }
 
 function updateCard(card, printer) {
+    if (typeof dashboardView !== 'undefined' && dashboardView === 'compact') {
+        card.outerHTML = renderCompactPrinterCard(printer);
+        return;
+    }
     const cfg = printer.config;
     const status = printer.status;
     const state = status ? status.state : 'offline';
@@ -3069,6 +3118,7 @@ setInterval(tickPrinterAlerts, 1000);
 
 
 // Initialize
+syncDashboardView();
 fetch('/api/settings').then(r => r.json()).then(settings => {
     snapshotInterval = parseInt(settings.snapshot_interval) || 10;
     hideWebcamWhenUnreachable = settings.hide_webcam_when_unreachable === '1';

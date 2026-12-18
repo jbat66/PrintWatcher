@@ -1467,3 +1467,26 @@ body.printer-zoom-open #printer-list > :not(.printer-zoomed) { display: none; }
 #printer-event-options .settings-customize[open] { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 1rem; padding-top: 1rem; }
 #printer-event-options .settings-customize > .form-hint, #printer-event-options .settings-customize > .form-group:has(input[type="checkbox"]) { grid-column: 1/-1; }
 @media(max-width:700px){ #printer-event-options .settings-customize[open] { grid-template-columns: minmax(0,1fr); } }
+
+/* Compact dashboard: no camera requests or hidden full-size cards. */
+#printer-list.compact-printer-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 12px; align-items: start; }
+.compact-printer-card { padding: 16px; margin: 0; min-width: 0; }
+.compact-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+.compact-header .printer-name { min-width: 0; overflow-wrap: anywhere; }
+.compact-header .printer-state { flex-shrink: 0; }
+.compact-readings { display: grid; grid-template-columns: 1.1fr 1fr; gap: 8px; }
+.compact-readings .stat-box { display: block; text-align: center; padding: 10px 6px; min-width: 0; }
+.compact-readings .stat-label { font-size: .75rem; margin-bottom: 4px; }
+.compact-time { font-size: clamp(1.6rem, 4vw, 2.3rem); font-weight: 700; color: #000; line-height: 1.2; }
+.compact-eta { font-size: clamp(1.25rem, 3vw, 1.7rem); font-weight: 600; line-height: 1.5; }
+.compact-progress { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: .8rem; }
+.compact-progress .progress-bar { flex: 1; margin: 0; height: 6px; }
+.compact-filament { font-size: .8rem; margin-top: 8px; }
+.compact-idle { padding: 8px 0 16px; font-size: .9rem; }
+.compact-actions { display: flex; justify-content: flex-end; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.compact-actions .printer-alert { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-right: auto; }
+.compact-printer-list .empty-state { grid-column: 1 / -1; }
+
+.compact-printer-card.card-alert-pending { color: #171717; }
+.compact-printer-card.card-alert-pending .printer-name, .compact-printer-card.card-alert-pending .printer-sound-status { color: #171717; }
+.compact-readings .stat-box:not(.stat-box-remaining) { color: var(--text-primary); }

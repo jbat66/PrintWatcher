@@ -1492,3 +1492,7 @@ body.printer-zoom-open #printer-list > :not(.printer-zoomed) { display: none; }
 .compact-printer-card.card-alert-pending { color: #171717; }
 .compact-printer-card.card-alert-pending .printer-name, .compact-printer-card.card-alert-pending .printer-sound-status { color: #171717; }
 .compact-readings .stat-box:not(.stat-box-remaining) { color: var(--text-primary); }
+
+.compact-printer-identity { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.compact-printer-identity .btn-hide { flex-shrink: 0; }
+.compact-actions:not(:has(.printer-alert > *)) { display: none; }

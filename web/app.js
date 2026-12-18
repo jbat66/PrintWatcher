@@ -809,11 +809,6 @@ function toggleDashboardView() {
     updateDashboard();
 }
 
-function viewCompactPrinter(id) {
-    if (dashboardView === 'compact') toggleDashboardView();
-    togglePrinterZoom(id);
-}
-
 function renderCompactPrinterCard(printer) {
     const cfg = printer.config, status = printer.status;
     if (cfg.enabled === false) return '';
@@ -824,10 +819,10 @@ function renderCompactPrinterCard(printer) {
     const change = job?.filament_change_in;
     const filament = Number.isFinite(change) && change >= 0 ? `<div class="compact-filament">Filament change: ${change === 0 ? '0m' : formatTime(change)} · ${computeETA(change, true)}</div>` : '';
     return `<article class="${stateCardClass(state)} compact-printer-card" data-printer-id="${cfg.id}" data-state="${state}">
-        <div class="compact-header"><span class="printer-name">${esc(cfg.name)}</span><span class="printer-state state-${state}">${esc(label)}</span></div>
+        <div class="compact-header"><span class="compact-printer-identity"><span class="printer-name">${esc(cfg.name)}</span>${printerHideButton(cfg.id)}</span><span class="printer-state state-${state}">${esc(label)}</span></div>
         ${job ? `<div class="compact-readings"><div class="stat-box stat-box-remaining"><div class="stat-label">Remaining</div><div class="compact-time">${formatTime(job.remaining_secs)}</div></div><div class="stat-box"><div class="stat-label">ETA</div><div class="compact-eta">${computeETA(job.remaining_secs)}</div></div></div>
         ${filament}<div class="compact-progress"><div class="progress-bar" role="progressbar" aria-label="Print progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progress}"><div class="progress-fill" style="width:${progress}%"></div></div><span>${progress}%</span></div>` : `<div class="compact-idle">${esc(cfg.maintenance ? 'In maintenance — polling paused' : stateIdleMsgText(state, status?.state_message || ''))}</div>`}
-        <div class="compact-actions"><span class="printer-alert" data-alert-printer="${cfg.id}"></span><button class="btn btn-sm" onclick="viewCompactPrinter(${cfg.id})" aria-label="View ${esc(cfg.name)}">View printer</button></div>
+        <div class="compact-actions"><span class="printer-alert" data-alert-printer="${cfg.id}"></span></div>
     </article>`;
 }
 

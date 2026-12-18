@@ -682,14 +682,15 @@ function compactFixture(saved = null) {
     vm.createContext(ctx);
     const app=fs.readFileSync(__dirname+'/app.js','utf8');
     vm.runInContext(app.slice(app.indexOf('// View preference belongs'),app.indexOf('function renderPrinterCard(')),ctx);
+    vm.runInContext(app.slice(app.indexOf('function printerHideButton('),app.indexOf('async function hidePrinter(')),ctx);
     return {ctx,calls,classes,button};
 }
-test('compact view remembers a device-local selection and opens a normal full printer card',()=>{
+test('compact view remembers a device-local selection and switches back to normal',()=>{
     const d=compactFixture('compact');d.ctx.syncDashboardView();
     assert.equal(d.button.textContent,'Normal view');assert.equal(d.button['aria-pressed'],'true');
     assert(d.classes.has('compact-printer-list'));
-    d.ctx.viewCompactPrinter(7);
-    assert.equal(d.button.textContent,'Compact view');assert.deepEqual(d.calls.at(-1),['zoom',7]);
+    d.ctx.toggleDashboardView();
+    assert.equal(d.button.textContent,'Compact view');assert.equal(d.calls.at(-1),'render');
     assert(d.calls.some(c=>Array.isArray(c)&&c[0]==='printwatcher-dashboard-view'&&c[1]==='normal'));
     d.ctx.toggleDashboardView();assert.equal(d.button.textContent,'Normal view');
     const fresh=compactFixture('invalid');fresh.ctx.syncDashboardView();assert.equal(fresh.button.textContent,'Compact view');
@@ -699,6 +700,9 @@ test('compact cards show live job timing and progress without loading cameras or
     const p={config:{id:1,name:'<Printer>',enabled:true},status:{state:'printing',job:{remaining_secs:120,progress:42,filament_change_in:30}}};
     const html=d.ctx.renderCompactPrinterCard(p);
     assert.match(html,/&lt;Printer>/);assert.match(html,/120s/);assert.match(html,/10:15 AM/);
+    assert.match(html, /&lt;Printer><\/span><button[^>]*class="btn btn-sm btn-hide"/);
+    assert.match(html, /hidePrinter\(1,this\)/);
+    assert.doesNotMatch(html, /View printer|viewCompactPrinter/);
     assert.match(html,/42%/);assert.match(html,/Filament change: 30s/);assert.match(html,/data-alert-printer="1"/);
     assert.doesNotMatch(html,/<img|<video|<canvas|\/api\/webcam|\/api\/snapshot|\/api\/thumbnail/);
     p.status.state='paused';assert.match(d.ctx.renderCompactPrinterCard(p),/Paused/);

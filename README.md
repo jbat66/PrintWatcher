@@ -135,7 +135,7 @@ Each completed test change needs a new date-based `VERSION` and matching annotat
 
 ### Compact dashboard
 
-Use **Compact view** in the header for small screens: each printer shows its name, status, remaining time, ETA, progress, and next filament-change timing when available. Cards use one column on phones and multiple columns on wider screens. Idle and offline cards are shorter. Pending alerts retain the bright orange background and acknowledgement controls. **View printer** switches to the normal dashboard and opens the full printer card. The selection is remembered in each browser/device; Compact does not load camera streams or thumbnails.
+Use **Compact view** in the header for small screens: each printer shows its name, status, remaining time, ETA, progress, and next filament-change timing when available. Cards use one column on phones and multiple columns on wider screens. Idle and offline cards are shorter. Pending alerts retain the bright orange background and acknowledgement controls. **Hide**, beside each printer name, hides that printer and stops polling; restore it in its printer settings. Use **Normal view** to return to full printer cards. The selection is remembered in each browser/device; Compact does not load camera streams or thumbnails.
 
 ### Settings navigation
 

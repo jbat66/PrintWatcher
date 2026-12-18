@@ -139,6 +139,14 @@ Starting with **v2026.12.17.7**, stable PrintWatcher provides settings as a full
 
 In Unraid, use `ghcr.io/jbat66/printwatcher:latest` and update the container. Users switching from `:testmenu` can keep their existing appdata and settings. Camera viewing pauses while settings is open and resumes on return; successful saves briefly show **Saved ✓** on the button. General settings also offers an option to hide unreachable printer cards without stopping polling. See the [settings guide](docs/settings-menu-test.md).
 
+### Per-printer notification Events
+
+Global Settings → Notifications → Events remain the default for all printers. In an individual printer editor, enable **Override Global Notification settings** to customize its Events only: enabled events, checkpoint percentages (1–100%), titles, messages, sounds, images, checkpoint delays, and high priority. The first override starts from current global values. Turning the switch off restores global inheritance while retaining the saved printer overrides. Pushover user key and app token stay global; browser alert sounds are unchanged. YAML backups include these overrides.
+
+### Saving individual settings
+
+Saving an individual printer, smart plug, camera, or slicer print target keeps its editor open and briefly changes the Save button to **Saved ✓**. New items become saved items in place, so saving again updates the same item. There is no separate “Saved.” message below the button. Slicer targets still show their generated connection details so you can copy them. Cancel returns to the parent list without saving further edits; it does not undo changes already saved.
+
 ### Docker Compose
 
 ```yaml
@@ -262,7 +270,3 @@ PrintWatcher is in early development. If you'd like to contribute:
 ## License
 
 AGPL-3.0 — see [LICENSE](LICENSE) for details.
-
-### Per-printer notification Events
-
-Global Settings → Notifications → Events remain the default for all printers. In an individual printer editor, enable **Override Global Notification settings** to customize its Events only: enabled events, checkpoint percentages (1–100%), titles, messages, sounds, images, checkpoint delays, and high priority. The first override starts from current global values. Turning the switch off restores global inheritance while retaining the saved printer overrides. Pushover user key and app token stay global; browser alert sounds are unchanged. YAML backups include these overrides.

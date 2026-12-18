@@ -976,6 +976,8 @@ header .app-version {
 
 /* Responsive */
 @media (max-width: 768px) {
+    #dashboard-upload { display: none; }
+
     header {
         grid-template-columns: minmax(0, 1fr);
     }

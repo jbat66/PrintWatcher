@@ -1364,6 +1364,9 @@ function openEditSmartPlugModal(id, fromSettingsRoute = false) {
 
 async function saveSmartPlug(e) {
     e.preventDefault();
+    const saveButton = settingsSaveButton(e);
+    const saveRoute = location.hash;
+    if (saveButton) saveButton.disabled = true;
     const id = document.getElementById('plug-id').value;
     const printerIdStr = document.getElementById('plug-printer').value;
     const mqtt = document.getElementById('plug-mode').value === 'mqtt';
@@ -1381,11 +1384,12 @@ async function saveSmartPlug(e) {
             ? await fetch(`/api/smartplugs/${id}`, {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data)})
             : await fetch('/api/smartplugs', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data)});
         if (await checkOk(resp, 'Failed to save smart plug.')) {
-            closeModal();
+            const savedID = id || (await resp.json()).id;
             await loadSmartPlugs();
-            openSettings();
+            const stayed = settingsEditorSaved('plug', savedID, saveButton, saveRoute);
         }
     } catch (e) { netFail('Failed to save smart plug.'); }
+    finally { if (saveButton) saveButton.disabled = false; }
 }
 
 async function deleteSmartPlug(id) {
@@ -1470,6 +1474,9 @@ function openEditIngestKeyModal(id, fromSettingsRoute = false) {
 
 async function saveIngestKey(e) {
     e.preventDefault();
+    const saveButton = settingsSaveButton(e);
+    const saveRoute = location.hash;
+    if (saveButton) saveButton.disabled = true;
     const id = document.getElementById('ingestkey-id').value;
     const data = {
         printer_id: parseInt(document.getElementById('ingestkey-printer').value),
@@ -1488,18 +1495,19 @@ async function saveIngestKey(e) {
             return;
         }
         await loadIngestKeys();
+        if (location.hash !== saveRoute) return;
         if (!id) {
             const created = await resp.json();
             const result = document.getElementById('ingestkey-result');
             result.className = 'test-result success';
             result.style.display = 'block';
             result.innerHTML = `Host: <code>${esc(location.origin)}/ingest/${esc(data.label || created.id)}</code><br>API key: <code>${esc(created.api_key)}</code><br>Paste these into the slicer's Physical Printer dialog (PrusaLink, API key auth).`;
-            document.getElementById('ingestkey-id').value = created.id;
+            settingsEditorSaved('target', created.id, saveButton, saveRoute);
             return;
         }
-        closeModal();
-        openSettings();
-    } catch (e) {}
+        settingsEditorSaved('target', id, saveButton, saveRoute);
+    } catch (e) { netFail('Failed to save slicer print target.'); }
+    finally { if (saveButton) saveButton.disabled = false; }
 }
 
 async function deleteIngestKey(id) {
@@ -1606,6 +1614,9 @@ function openEditCameraModal(id, fromSettingsRoute = false) {
 
 async function saveCamera(e) {
     e.preventDefault();
+    const saveButton = settingsSaveButton(e);
+    const saveRoute = location.hash;
+    if (saveButton) saveButton.disabled = true;
     const id = document.getElementById('camera-id').value;
     const printerIdStr = document.getElementById('camera-printer').value;
     const data = {
@@ -1623,11 +1634,16 @@ async function saveCamera(e) {
             ? await fetch(`/api/cameras/${id}`, {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data)})
             : await fetch('/api/cameras', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data)});
         if (await checkOk(resp, 'Failed to save camera.')) {
-            closeModal();
+            const savedID = id || (await resp.json()).id;
             await loadCameras();
-            openSettings();
+            const stayed = settingsEditorSaved('camera', savedID, saveButton, saveRoute);
+            if (stayed) {
+                const saved = cameras.find(camera => camera.id === Number(savedID));
+                if (saved) resetPrusaCameraFields(saved.has_prusa_connect, saved.has_prusa_refresh, saved.has_prusa_access);
+            }
         }
     } catch (e) { netFail('Failed to save camera.'); }
+    finally { if (saveButton) saveButton.disabled = false; }
 }
 
 async function saveCameraOrientation() {
@@ -2051,6 +2067,9 @@ function hideTestResult() {
 
 async function savePrinter(e) {
     e.preventDefault();
+    const saveButton = settingsSaveButton(e);
+    const saveRoute = location.hash;
+    if (saveButton) saveButton.disabled = true;
     const id = document.getElementById('printer-id').value;
     const printerType = document.getElementById('printer-type').value;
     const data = {
@@ -2087,11 +2106,12 @@ async function savePrinter(e) {
             });
         }
         if (await checkOk(resp, 'Failed to save printer.')) {
-            closeModal();
+            const savedID = id || (await resp.json()).id;
             await fetchPrinters();
-            openSettings();
+            const stayed = settingsEditorSaved('printer', savedID, saveButton, saveRoute);
         }
     } catch (e) { netFail('Failed to save printer.'); }
+    finally { if (saveButton) saveButton.disabled = false; }
 }
 
 async function deletePrinter(id) {

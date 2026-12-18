@@ -609,7 +609,7 @@ test('camera settings send the optional refresh token and preserve clear-all beh
  const d=dashboard(),app=fs.readFileSync(__dirname+'/app.js','utf8');
  vm.runInContext(app.slice(app.indexOf('async function saveCamera('),app.indexOf('async function saveCameraOrientation(')),d.ctx);
  for(const [id,value] of Object.entries({'camera-id':'1','camera-printer':'','camera-url':'rtsp://10.0.0.51/live','camera-name':'Buddy','camera-prusa-token':'','camera-prusa-access':'','camera-prusa-refresh':'new-refresh'}))d.element(id).value=value;
- d.element('camera-prusa-clear').checked=false;d.ctx.checkOk=async()=>true;d.ctx.closeModal=()=>{};d.ctx.loadCameras=async()=>{};d.ctx.openSettings=()=>{};
+ d.element('camera-prusa-clear').checked=false;d.ctx.location={hash:'#/settings/camera/1'};d.ctx.settingsSaveButton=()=>null;d.ctx.settingsEditorSaved=()=>false;d.ctx.checkOk=async()=>true;d.ctx.closeModal=()=>{};d.ctx.loadCameras=async()=>{};d.ctx.openSettings=()=>{};
  d.ctx.fetch=async(url,request)=>{const body=JSON.parse(request.body);assert.equal(url,'/api/cameras/1');assert.equal(body.prusa_refresh_token,'new-refresh');assert.equal(body.prusa_connect_access_token,'');assert.equal(body.clear_prusa_connect,false);return {ok:true};};
  await d.ctx.saveCamera({preventDefault(){}});
 });

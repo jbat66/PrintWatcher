@@ -231,3 +231,16 @@ function enhanceSettingsControls() {
 window.addEventListener('hashchange', routeSettingsPage);
 enhanceSettingsControls();
 routeSettingsPage();
+
+
+function settingsEditorSaved(kind, id, button, originalRoute) {
+    // A slow save must not change a different editor opened in the meantime.
+    if (location.hash !== originalRoute) return false;
+    const fields = {printer:'printer-id',plug:'plug-id',camera:'camera-id',target:'ingestkey-id'};
+    document.getElementById(fields[kind]).value = id;
+    // Replace /new without triggering a route reload or losing the visible form.
+    if (settingsEditorFromHash(location.hash)?.id === 'new') history.replaceState(null, '', `#/settings/${kind}/${id}`);
+    setSettingsBreadcrumb({kind, id:String(id)});
+    settingsPageSaved(button);
+    return true;
+}

@@ -29,7 +29,7 @@ Under General, **Hide Printer Card when a printer is unreachable** defaults to o
 
 Starting with v2026.12.17.3, all settings use PrintSpy-style grouped cards, rounded controls, pill navigation, and native checkbox switches. Printer type and smart-plug connection mode use segmented buttons backed by the original select fields. Existing options, validation, saved values, and API handlers are retained.
 
-Add/Edit printer, camera, plug, and slicer target are full settings pages rather than popups. Their breadcrumbs identify the edited item, for example **Settings > Printers > Core One +**, and link back to the relevant list. Direct links and browser history work for each editor. Cancel returns to the parent list without saving. New slicer-target credentials still remain visible after creation so they can be copied, as before.
+Add/Edit printer, camera, plug, and slicer target are full settings pages rather than popups. Their breadcrumbs identify the edited item, for example **Settings > Printers > Core One +**, and link back to the relevant list. Direct links and browser history work for each editor. Save keeps the individual editor open and briefly shows **Saved ✓** on the button. New items become editable saved items in place, so another Save updates them rather than creating duplicates. Cancel returns to the parent list without saving further edits. New slicer-target credentials still remain visible after creation so they can be copied, as before.
 
 The PrintWatcher logo and name link to `#/`, returning to the main dashboard from settings or an editor. The gear remains the settings entry point; no account dropdown or newer PrintSpy settings were added.
 

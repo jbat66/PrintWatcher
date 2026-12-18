@@ -217,3 +217,38 @@ test('saved printer Events remain independent of globals and survive disabling t
 test('late global defaults cannot replace another printer editor values',async()=>{
  const d=printerEventsFixture();d.fields[3].value='Keep';await d.ctx.loadPrinterEventOverrides(null,()=>false);assert.equal(d.fields[3].value,'Keep');
 });
+
+
+test('saved individual editors keep their form and replace new URLs without navigating away',()=>{
+ for(const [kind,field] of [['printer','printer-id'],['plug','plug-id'],['camera','camera-id'],['target','ingestkey-id']]){
+  const d=saveFeedbackFixture(),button=d.button();d.ctx.location.hash=`#/settings/${kind}/new`;
+  d.ctx.history={replaceState(_state,_title,url){d.ctx.location.hash=url;}};
+  assert.equal(d.ctx.settingsEditorSaved(kind,42,button,`#/settings/${kind}/new`),true);
+  assert.equal(d.node(field).value,42);assert.equal(d.ctx.location.hash,`#/settings/${kind}/42`);assert.equal(button.textContent,'Saved ✓');
+  d.ctx.location.hash='#/settings/general';
+  assert.equal(d.ctx.settingsEditorSaved(kind,99,button,`#/settings/${kind}/42`),false);assert.equal(d.node(field).value,42);
+ }
+});
+
+test('printer, plug, camera and slicer target saves stay open, report success, and update newly created items',async()=>{
+ const app=fs.readFileSync(__dirname+'/app.js','utf8');
+ const cases=[['savePrinter','async function deletePrinter(','printer','printer-id'],['saveSmartPlug','async function deleteSmartPlug(','plug','plug-id'],['saveCamera','async function saveCameraOrientation(','camera','camera-id'],['saveIngestKey','async function deleteIngestKey(','target','ingestkey-id']];
+ for(const [fn,end,kind,field] of cases){
+  const d=saveFeedbackFixture(),button=d.button();
+  d.ctx.location.hash=`#/settings/${kind}/new`;d.ctx.location.origin='http://localhost';
+  d.ctx.history={replaceState(_state,_title,url){d.ctx.location.hash=url;}};
+  d.ctx.document.getElementById=id=>{const n=d.node(id);if(n.value===undefined)n.value='';if(!n.style)n.style={};return n;};
+  d.node(field).value='';d.node('printer-url').value='http://printer';d.node('printer-type').value='prusalink';d.node('printer-notification-sound-limit').value='0';
+  d.node('ingestkey-label').value='target';d.node('ingestkey-printer').value='1';
+  d.ctx.readPrinterEventOverrides=()=>({enabled:false});d.ctx.checkOk=async r=>r.ok;d.ctx.esc=String;d.ctx.cameras=[];
+  d.ctx.loadCameras=async()=>{};d.ctx.loadIngestKeys=async()=>{};d.ctx.loadSmartPlugs=async()=>{};
+  d.ctx.netFail=()=>assert.fail('unexpected save failure');d.ctx.openSettings=()=>assert.fail('save left editor');
+  const requests=[];d.ctx.fetch=async(url,options)=>{requests.push({url,method:options.method});return {ok:true,json:async()=>({id:42,api_key:'test-key'})};};
+  vm.runInContext(app.slice(app.indexOf('async function '+fn+'('),app.indexOf(end)),d.ctx);
+  await d.ctx[fn]({preventDefault(){},submitter:button});
+  assert.equal(d.ctx.location.hash,`#/settings/${kind}/42`);assert.equal(button.textContent,'Saved ✓');assert.equal(button.disabled,false);assert.equal(requests[0].method,'POST');
+  await d.ctx[fn]({preventDefault(){},submitter:button});assert.equal(requests[1].method,'PUT');assert(requests[1].url.endsWith('/42'));
+  d.ctx.fetch=async()=>({ok:false,json:async()=>({error:'Rejected'})});
+  await d.ctx[fn]({preventDefault(){},submitter:button});assert.equal(button.textContent,'Save');assert.equal(button.disabled,false);assert.equal(d.ctx.location.hash,`#/settings/${kind}/42`);
+ }
+});

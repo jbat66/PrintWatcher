@@ -2906,20 +2906,29 @@ function observePrinterAlert(printer) {
     if (!status || ['offline', 'disconnected'].includes(status.state)) return;
     const condition = printerAlertCondition(status);
     const active = ['printing', 'paused'].includes(status.state);
-    const finished = (status.job?.job_state || '').toUpperCase() === 'FINISHED';
+    const jobState = (status.job?.job_state || '').toUpperCase();
+    const finished = jobState === 'FINISHED';
+    const cancelled = ['STOPPED', 'CANCELLED', 'CANCELED', 'ERROR'].includes(jobState);
     let record = printerAlerts.get(cfg.id);
     if (!record) {
         // Initial status establishes the baseline, even if already finished.
-        printerAlerts.set(cfg.id, {condition, sawPrinting: active, pending: false, lastPlayed: 0, playCount: 0, generation: 0});
+        printerAlerts.set(cfg.id, {condition, sawPrinting: active && !finished && !cancelled, reachedEnd: active && !finished && !cancelled && Math.round(status.job?.progress || 0) >= 100, pending: false, lastPlayed: 0, playCount: 0, generation: 0});
         return;
     }
-    const completed = finished && record.sawPrinting;
+    // Some PrusaLink firmware clears /job on completion before FINISHED is polled.
+    // Require observed end-of-job progress as well as idle; never infer completion
+    // from zero remaining time, an arbitrary idle transition, or a cancellation.
+    const clearedAtEnd = status.state === 'idle' && !condition && !cancelled && record.reachedEnd && (!status.job || ['', 'IDLE', 'READY'].includes(jobState));
+    const completed = record.sawPrinting && (finished || clearedAtEnd);
     const reason = condition && condition !== record.condition ? condition : completed ? 'Print finished' : '';
     record.condition = condition;
-    if (completed) record.sawPrinting = false;
-    else if (active) record.sawPrinting = true;
+    if (completed) { record.sawPrinting = false; record.reachedEnd = false; }
+    else if (active && !finished) {
+        record.sawPrinting = !cancelled;
+        record.reachedEnd = !cancelled && Math.round(status.job?.progress || 0) >= 100;
+    }
     // Cancelled or cleared jobs end this print cycle without a completion alert.
-    else if (!finished) record.sawPrinting = false;
+    else if (!finished) { record.sawPrinting = false; record.reachedEnd = false; }
     if (reason) {
         record.reason = reason;
         record.pending = true;

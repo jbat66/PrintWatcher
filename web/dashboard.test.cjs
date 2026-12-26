@@ -150,10 +150,10 @@ test('errors, pauses, filament requests and confirmed completion trigger new ale
     p.status = {state:'paused',state_message:'Filament runout'}; d.ctx.observePrinterAlert(p); assert(d.pending(1));
 });
 
-test('initial finished status does not alert and job clearing cannot manufacture completion', () => {
+test('initial finished status and clearing an incomplete print do not alert', () => {
     const d = dashboard(), p = d.ctx.printers[0];
     p.status = {state:'idle',job:{job_state:'FINISHED'}}; d.ctx.syncPrinterAlerts(); assert(!d.pending(1));
-    p.status = {state:'printing',job:{job_state:'PRINTING',progress:100}}; d.ctx.observePrinterAlert(p);
+    p.status = {state:'printing',job:{job_state:'PRINTING',progress:75}}; d.ctx.observePrinterAlert(p);
     p.status = {state:'idle',job:null}; d.ctx.observePrinterAlert(p); assert(!d.pending(1));
 });
 
@@ -710,4 +710,37 @@ test('compact cards show live job timing and progress without loading cameras or
     p.status.state='offline';assert.match(d.ctx.renderCompactPrinterCard(p),/Unable to reach printer/);
     p.config.maintenance=true;assert.match(d.ctx.renderCompactPrinterCard(p),/polling paused/);
     p.config.enabled=false;assert.equal(d.ctx.renderCompactPrinterCard(p),'');
+});
+
+test('Core One end progress followed by cleared idle job alerts independently of Pushover overrides', async () => {
+ const d=dashboard(),p=d.ctx.printers[0];
+ p.config.notification_overrides={enabled:true,events:{notify_on_complete:'0'}};
+ d.ctx.syncPrinterAlerts();await d.ctx.enableAlertSounds();
+ for(const progress of [99,99.9,100]) {
+  p.status={state:'printing',job:{job_state:'PRINTING',progress,remaining_secs:0}};
+  d.ctx.observePrinterAlert(p);assert(!d.pending(1),'progress alone must not alert');
+ }
+ p.status={state:'offline'};d.ctx.observePrinterAlert(p);assert(!d.pending(1));
+ p.status={state:'idle',job:null};d.ctx.observePrinterAlert(p);assert(d.pending(1));
+ await d.ctx.tickPrinterAlerts();assert.equal(d.played.length,1);
+ d.ctx.acknowledgePrinterAlert(1);d.ctx.observePrinterAlert(p);assert(!d.pending(1),'idle must not rearm');
+});
+test('end-progress fallback rejects cancellations and resets for a new incomplete print',()=>{
+ for(const terminal of ['STOPPED','CANCELLED','CANCELED','ERROR']) {
+  const d=dashboard(),p=d.ctx.printers[0];d.ctx.syncPrinterAlerts();
+  p.status={state:'printing',job:{job_state:'PRINTING',progress:100}};d.ctx.observePrinterAlert(p);
+  p.status={state:'idle',job:{job_state:terminal,progress:100}};d.ctx.observePrinterAlert(p);
+  d.ctx.acknowledgePrinterAlert(1);
+  p.status={state:'idle',job:null};d.ctx.observePrinterAlert(p);assert(!d.pending(1),terminal);
+ }
+ const d=dashboard(),p=d.ctx.printers[0];d.ctx.syncPrinterAlerts();
+ for(const progress of [100,1]) {p.status={state:'printing',job:{progress}};d.ctx.observePrinterAlert(p);}
+ p.status={state:'idle',job:null};d.ctx.observePrinterAlert(p);assert(!d.pending(1));
+});
+
+test('lagging printing state with FINISHED job cannot rearm completion on repeated polls',()=>{
+ const d=dashboard(),p=d.ctx.printers[0];d.ctx.syncPrinterAlerts();
+ p.status={state:'printing',job:{job_state:'FINISHED',progress:100}};
+ d.ctx.observePrinterAlert(p);assert(d.pending(1));d.ctx.acknowledgePrinterAlert(1);
+ for(let i=0;i<3;i++){d.ctx.observePrinterAlert(p);assert(!d.pending(1));}
 });

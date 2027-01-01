@@ -331,9 +331,22 @@ async function loadHistorySummaryLine(printerId) {
         const resp = await fetch(`/api/printers/${printerId}/history`);
         if (!resp.ok) return;
         const summary = await resp.json();
+        if (historyPrinterId !== printerId) return;
         if (!summary || summary.count === 0) return;
         line.textContent = `${summary.total_hours.toFixed(1)}h printed · ${summary.success_rate}% success`;
     } catch (e) {}
+}
+
+async function deleteHistoryEntry(printerId, entryId, button) {
+    button.disabled = true;
+    try {
+        const response = await fetch(`/api/printers/${printerId}/history/${entryId}`, {method: 'DELETE'});
+        if (!await checkOk(response, 'Failed to delete history entry.')) return;
+        if (historyPrinterId !== printerId) return;
+        await loadHistoryPage();
+        if (historyPrinterId === printerId) await loadHistorySummaryLine(printerId);
+    } catch (error) { netFail('Failed to delete history entry.'); }
+    finally { button.disabled = false; }
 }
 
 function historyPrevPage() {
@@ -363,6 +376,10 @@ async function loadHistoryPage() {
         const data = await resp.json();
         if (req !== historyReq) return;
         const entries = data.entries || [];
+        if (!entries.length && historyPage > 0) {
+            historyPage--;
+            return loadHistoryPage();
+        }
         if (!entries.length) {
             list.innerHTML = `<div class="settings-empty">${historyPage === 0 ? 'No print history yet.' : 'No more entries.'}</div>`;
         } else {
@@ -430,6 +447,7 @@ function historyRowHTML(h) {
             <span class="recent-meta"><span class="${statusClass}">${status}</span> - ${formatHistoryDate(h.completed_at)} - Duration: ${durationStr}${estStr}</span>
             ${details ? `<span class="recent-meta">${details}</span>` : ''}
         </div>
+        <button class="btn btn-sm btn-danger history-delete" title="Delete this PrintWatcher history entry only; keeps the file on the printer" aria-label="Delete history entry: ${esc(h.filename)}" onclick="confirmAction(this, () => deleteHistoryEntry(${h.printer_id},${h.id},this))">Delete</button>
     </div>`;
 }
 

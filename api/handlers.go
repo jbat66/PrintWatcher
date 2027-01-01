@@ -347,6 +347,10 @@ func (h *Handler) handlePrinterByID(w http.ResponseWriter, r *http.Request) {
 		case "debug":
 			h.getPrusalinkDebug(w, r, id)
 		default:
+			if strings.HasPrefix(parts[1], "history/") {
+				h.deletePrintHistory(w, r, id, strings.TrimPrefix(parts[1], "history/"))
+				return
+			}
 			http.NotFound(w, r)
 		}
 		return

@@ -744,3 +744,28 @@ test('lagging printing state with FINISHED job cannot rearm completion on repeat
  d.ctx.observePrinterAlert(p);assert(d.pending(1));d.ctx.acknowledgePrinterAlert(1);
  for(let i=0;i<3;i++){d.ctx.observePrinterAlert(p);assert(!d.pending(1));}
 });
+
+test('history delete targets the row owner, refreshes the current list and summary, and preserves rejected rows',async()=>{
+ const app=fs.readFileSync(__dirname+'/app.js','utf8'),requests=[],calls=[];
+ const ctx={historyPrinterId:3,checkOk:async r=>r.ok,fetch:async(url,options)=>{requests.push({url,method:options.method});return {ok:true};},
+  loadHistoryPage:async()=>calls.push('list'),loadHistorySummaryLine:async id=>calls.push(id),netFail:()=>assert.fail('unexpected error')};
+ vm.createContext(ctx);vm.runInContext(app.slice(app.indexOf('async function deleteHistoryEntry('),app.indexOf('function historyPrevPage(')),ctx);
+ const button={};await ctx.deleteHistoryEntry(3,42,button);
+ assert.deepEqual(requests,[{url:'/api/printers/3/history/42',method:'DELETE'}]);assert.deepEqual(calls,['list',3]);assert.equal(button.disabled,false);
+ calls.length=0;ctx.fetch=async()=>({ok:false});await ctx.deleteHistoryEntry(3,42,button);assert.deepEqual(calls,[]);assert.equal(button.disabled,false);
+ ctx.fetch=async()=>{ctx.historyPrinterId=4;return {ok:true};};await ctx.deleteHistoryEntry(3,42,button);assert.deepEqual(calls,[]);
+});
+
+test('history deletion backs up from an empty last page and each row has a scoped confirm button',async()=>{
+ const app=fs.readFileSync(__dirname+'/app.js','utf8'),nodes=new Map(),offsets=[];
+ const ctx={historyPrinterId:2,historyPage:1,historyReq:0,historyHasMore:false,HISTORY_PAGE_SIZE:20,
+  document:{getElementById:id=>{if(!nodes.has(id))nodes.set(id,{});return nodes.get(id);}},
+  fetch:async url=>{offsets.push(url);return {json:async()=>({entries:offsets.length===1?[]:[{id:8}],has_more:false})};},
+  historyRowHTML:()=>'<row>',observeLazyThumbs(){},historyThumbObserver:{}};
+ vm.createContext(ctx);vm.runInContext(app.slice(app.indexOf('async function loadHistoryPage('),app.indexOf('// toolsJoin renders')),ctx);
+ await ctx.loadHistoryPage();assert.equal(ctx.historyPage,0);assert.equal(offsets.length,2);assert.match(offsets[1],/offset=0/);assert.equal(nodes.get('history-page-label').textContent,'Page 1');
+ ctx.esc=String;ctx.formatDuration=()=> '1h';ctx.formatHistoryDate=()=> 'today';
+ vm.runInContext(app.slice(app.indexOf('function historyRowHTML('),app.indexOf('function formatHistoryDate(')),ctx);
+ const html=ctx.historyRowHTML({id:8,printer_id:2,filename:'test.gcode',duration_secs:3600});
+ assert.match(html,/confirmAction\(this, \(\) => deleteHistoryEntry\(2,8,this\)\)/);assert.match(html,/>Delete<\/button>/);
+});

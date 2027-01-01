@@ -838,6 +838,12 @@ func (db *DB) ListPrintHistory(printerID int64, limit, offset int) ([]models.Pri
 	return entries, hasMore, nil
 }
 
+// DeletePrintHistory removes only the selected printer's stored history row.
+// The row owns its thumbnail; no printer files or other history rows are touched.
+func (db *DB) DeletePrintHistory(printerID, historyID int64) error {
+	return affected(db.conn.Exec(`DELETE FROM print_history WHERE printer_id = ? AND id = ?`, printerID, historyID))
+}
+
 // PrunePrintHistory deletes completed_at-older-than-days rows across every
 // printer. Called opportunistically after each new history insert rather
 // than on a ticker - ties cleanup to a real signal (a print just finished)

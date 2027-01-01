@@ -55,7 +55,7 @@ Plugin architecture — new platforms should be straightforward to add.
 - Live-camera recovery preserves Zoom and enlarged views; hidden-tab connections resume when the app becomes visible again.
 - Print control — pause, resume, cancel
 - File Manager for OctoPrint, PrusaLink, and U1/Klipper printers — browse every file on its storage, one-click reprint, download, or delete, thumbnail and material/tool previews for every file (native on OctoPrint, cached from the file's own metadata on PrusaLink)
-- Print history per printer, with configurable retention (days, 0 = keep forever) and real thumbnails per entry
+- Print history per printer, with configurable retention (days, 0 = keep forever) and real thumbnails per entry. Use **Delete** beside an entry, then click again to confirm; it removes that PrintWatcher record and thumbnail, updates the summary, and keeps the file on the printer.
 - Pushover notifications — print started/checkpoints/complete/failed/error, each independently configurable: priority, sound, image source (camera/thumbnail/none), and custom title/message templates
 - Smart plug power control via a directly-configured Tasmota device, independent of any platform plugin, assignable to any printer — HTTP-direct (default) or MQTT (push-based, opt-in per plug)
 - Auto-off after idle timeout and thermal runaway protection (second layer on top of firmware protection) for printers with an assigned smart plug
